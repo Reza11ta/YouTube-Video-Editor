@@ -160,7 +160,7 @@ function reset() {
 $('new').onclick = async () => {
   if (importing) return;
   pause();
-  if (media.size && !sample && !await message('Start a new project?', 'This clears the current edits and media library. Your original files stay on disk.', 'New project')) return;
+  if (media.size && (!sample || [...media.values()].some(item=>item.custom)) && !await message('Start a new project?', 'This clears the current edits and media library. Your original files stay on disk.', 'New project')) return;
   reset(); refresh();
 };
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
@@ -176,17 +176,20 @@ async function loadFiles(files, isDemo = false) {
         const m = await read(file);
         if (sample && !isDemo && !m.audio) {
           media.delete(m.id);
-          const musicItem = state.music && media.get(state.music.id);
-          const customMusic = musicItem?.custom && musicItem;
-          if (customMusic) media.delete(customMusic.id);
+          const keep = [...media.values()].filter(entry=>entry.custom);
+          for (const entry of keep) media.delete(entry.id);
           const mix = state.music;
           reset();
-          if (customMusic) { media.set(customMusic.id, customMusic); state.music = mix; }
+          for (const entry of keep) media.set(entry.id,entry);
+          if (mix && media.has(mix.id)) state.music = mix;
           media.set(m.id, m);
         }
         if (!m.audio && !state.clips.length) $('name').value = file.name.replace(/\.[^.]+$/, '');
-        if (!isDemo) { m.custom = true; remember(); }
-        if (!m.audio || !addedMusic) attach(m);
+        m.custom = !isDemo;
+        if (!m.audio || !addedMusic) {
+          if (!isDemo) remember();
+          attach(m);
+        }
         if (m.audio) addedMusic = true;
         prepare(m);
       } catch (err) {
@@ -239,15 +242,15 @@ function layout() {
   const [w,h] = T.resolution(state.frame.ratio);
   $('dimensions').textContent = w + ' × ' + h;
   const scale = Math.min(1, $('stage').clientWidth * devicePixelRatio / w, $('stage').clientHeight * devicePixelRatio / h);
-  picture.width = Math.round(w * scale);
-  picture.height = Math.round(h * scale);
+  if (picture.width !== Math.round(w*scale)) picture.width = Math.round(w*scale);
+  if (picture.height !== Math.round(h*scale)) picture.height = Math.round(h*scale);
   picture.style.width = w / h > $('stage').clientWidth / $('stage').clientHeight ? '100%' : 'auto';
   picture.style.height = picture.style.width === 'auto' ? '100%' : 'auto';
   paint();
 }
 function checkSound(el, volume) {
-  el.volume = volume;
-  el.muted = muted || !volume;
+  if (Math.abs(el.volume-volume) > 1e-6) el.volume = volume;
+  if (el.muted !== (muted || !volume)) el.muted = muted || !volume;
 }
 function syncMusic() {
   const m = state.music;
@@ -256,7 +259,7 @@ function syncMusic() {
   const time = T.musicTime(m, current);
   checkSound(el, m.volume);
   if (!playing || time === null) { el.pause(); return; }
-  el.playbackRate = m.speed;
+  if (el.playbackRate !== m.speed) el.playbackRate = m.speed;
   if (el.paused || Math.abs(el.currentTime - time) > .08) el.currentTime = time;
   if (el.paused) el.play().catch(() => {});
 }
@@ -286,9 +289,16 @@ function tick() {
   if (el.readyState >= 2 && !el.seeking) {
     const time = point.start + (el.currentTime - point.clip.in) / point.clip.speed;
     if (time >= point.end - .001 || el.ended) {
-      current = point.end;
-      if (current >= total() - .001) { pause(); current = total(); }
-      sync();
+      const next = state.clips[point.index+1];
+      if (next?.id === point.clip.id && next.in === point.clip.out && next.speed === point.clip.speed && !el.ended) {
+        // A split with no removed material can play through without a decoder seek.
+        current = T.clamp(time,point.end,point.end+T.length(next));
+        position(); syncMusic(); paint();
+      } else {
+        current = point.end;
+        if (!next) { pause(); current = total(); }
+        sync();
+      }
     } else {
       current = T.clamp(time, point.start, point.end);
       syncMusic(); paint(); position();
@@ -305,6 +315,7 @@ function pause() {
 }
 function togglePlay() {
   if (!total()) return;
+  stopSolo();
   if (playing) return pause();
   if (current >= total() - .001) current = 0;
   playing = true;
@@ -313,14 +324,35 @@ function togglePlay() {
   raf = requestAnimationFrame(tick);
 }
 function seek(time) {
-  pause();
+  if (playing || solo) pause();
   current = T.clamp(time, 0, total());
   sync();
 }
 $('play').onclick = togglePlay;
-$('back').onclick = () => seek(current - 1/30);
-$('forward').onclick = () => seek(current + 1/30);
+function stepTime(direction) {
+  const point = T.locate(state.clips, current + (direction < 0 ? -1e-6 : 0));
+  if (!point) return 0;
+  const fps = media.get(point.clip.id).fps || 30;
+  return 1/(fps*point.clip.speed);
+}
+$('back').onclick = () => seek(current - stepTime(-1));
+$('forward').onclick = () => seek(current + stepTime(1));
+$('now').onfocus = e => { pause(); e.target.select(); };
+$('now').onkeydown = e => {
+  if (e.key === 'Escape') e.target.value = '';
+  if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+};
+$('now').onblur = e => {
+  const value = e.target.value.trim();
+  if (value !== stamp(current) && /^(?:\d+:)?\d+(?:\.\d+)?$/.test(value)) {
+    const parts = value.split(':').map(Number);
+    seek(parts.pop() + 60*(parts[0] || 0));
+    viewport.scrollLeft = current*pps - viewport.clientWidth/2;
+  }
+  position();
+};
 $('monitorMute').onclick = () => {
+  stopSolo();
   muted = !muted;
   buttonIcon('monitorMute', muted ? 'volume-x' : 'volume-2', muted ? 'Unmute preview' : 'Mute preview');
   if (player()) checkSound(player(), state.volume);
@@ -411,16 +443,19 @@ async function prepare(item) {
     const track = await input.getPrimaryVideoTrack();
     if (!track || !await track.canDecode()) return;
     const sink = new MB.CanvasSink(track, {width: 160, height: 90, fit: 'cover', poolSize: 2});
-    const count = Math.min(48, Math.max(14, Math.ceil(item.duration / 2)));
+    const {averagePacketRate} = await track.computePacketStats(100);
+    if (Number.isFinite(averagePacketRate) && averagePacketRate>0) item.fps=averagePacketRate;
+    const count = Math.min(48, Math.max(16, Math.ceil(item.duration / 2)));
     const ts = Array.from({length: count}, (_, i) => (i + .5) * item.duration / count);
     const frame = document.createElement('canvas');
     frame.width = 160; frame.height = 90;
-    item.thumbs = [];
+    const thumbs = [];
     for await (const sample of sink.canvasesAtTimestamps(ts)) {
       if (!media.has(item.id)) break;
       if (sample) frame.getContext('2d').drawImage(sample.canvas, 0, 0);
-      item.thumbs.push(sample ? frame.toDataURL('image/jpeg', .78) : item.poster);
+      thumbs.push(sample ? frame.toDataURL('image/jpeg', .78) : item.poster);
     }
+    item.thumbs = thumbs;
     if (media.has(item.id)) tracks();
   } catch (err) {
     if (media.has(item.id)) console.warn('Timeline preview unavailable', err);
@@ -430,7 +465,11 @@ async function prepare(item) {
 const rail = $('rail'), viewport = $('viewport');
 let pps = 1;
 function position() {
-  $('now').textContent = stamp(current);
+  if (document.activeElement !== $('now')) {
+    const value = stamp(current);
+    $('now').value = value;
+    $('now').style.width = (value.length+.4)+'ch';
+  }
   $('head').style.transform = `translateX(${current * pps}px)`;
   $('split').disabled = !T.canSplit(T.locate(state.clips, current), current);
   const pos = current * pps - viewport.scrollLeft;
@@ -466,7 +505,12 @@ function tracks() {
     let film = '';
     for (let k=0; k<count; k++) {
       const time = clip.in + (k + .5) / count * (clip.out - clip.in);
-      const src = item.thumbs?.[Math.floor(time / item.duration * item.thumbs.length)] || item.poster;
+      const frames = item.thumbs || [];
+      const rate = frames.length / item.duration;
+      const first = Math.max(0,Math.ceil(clip.in*rate-.5));
+      const last = Math.ceil(clip.out*rate-.5)-1;
+      const index = first <= last ? T.clamp(Math.floor(time*rate),first,last) : Math.floor(time*rate);
+      const src = frames[index] || item.poster;
       film += `<img draggable="false" src="${src}" alt="">`;
     }
     const left = start * pps;
@@ -541,7 +585,7 @@ document.onkeydown = event => {
   if (action) { event.preventDefault(); $(action).click(); }
   if (!cmd && total() && ['arrowleft','arrowright','home','end'].includes(key)) {
     event.preventDefault();
-    const step = event.shiftKey ? 1 : 1/30;
+    const step = event.shiftKey ? 1 : stepTime(key === 'arrowleft' ? -1 : 1);
     seek(key === 'home' ? 0 : key === 'end' ? total() : current + (key === 'arrowleft' ? -step : step));
     viewport.scrollLeft = current*pps - viewport.clientWidth/2;
   }

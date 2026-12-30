@@ -60,7 +60,7 @@
         <button id="empty" data-icon="video">Import a video to start</button>
       </div>
       <div class="transport">
-        <div class="row time"><b id="now">00:00.00</b><span>/</span><span id="total">00:00.00</span></div>
+        <div class="row time"><input id="now" aria-label="Playhead time" title="Jump to time (minutes:seconds or seconds)" value="00:00.00" spellcheck="false"><span>/</span><span id="total">00:00.00</span></div>
         <div class="row playback">
           <button id="back" title="Step back (Left arrow)" data-icon="step-back"></button>
           <button id="play" title="Play (Space)" data-icon="play"></button>
@@ -116,7 +116,7 @@
     <div class="row export-card"><canvas id="cover" width="144" height="81"></canvas><div><h3 id="exportName"></h3><small id="summary"></small></div></div>
     <fieldset id="settings">
       <label>Resolution<select id="quality"><option value="1080">1080p · Full HD</option><option value="1440">1440p · QHD</option></select></label>
-      <label>Frame rate<select id="fps"><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></label>
+      <label>Frame rate<select id="fps"><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option><option value="120">120 fps</option></select></label>
       <label>Format<select id="format"><option value="mp4">MP4 · H.264</option><option value="webm">WebM · VP9</option></select></label>
       <label id="directOption"><input id="direct" type="checkbox"> Save directly to disk for large projects</label>
     </fieldset>

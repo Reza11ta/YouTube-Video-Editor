@@ -31,12 +31,34 @@ function numeric(id, apply) {
   const el = $(id);
   el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
   el.onchange = () => {
-    if (Number.isFinite(el.valueAsNumber)) {
-      pause();
-      remember();
-      apply(T.clamp(el.valueAsNumber, +el.min, +el.max));
+    if (!Number.isFinite(el.valueAsNumber)) { el.value = el.defaultValue; return; }
+    pause();
+    remember();
+    apply(T.clamp(el.valueAsNumber, +el.min, +el.max));
+    el.value = el.defaultValue = round(T.clamp(el.valueAsNumber, +el.min, +el.max));
+    // Keep the form mounted so a click on the next field still receives focus.
+    const m = state.music, clip = state.clips[selected], title = state.titles[titleIndex];
+    if (clip) {
+      $('clipIn').max = clip.out-.01;
+      $('clipOut').min = clip.in+.01;
+      $('clipInfo').textContent = 'Clip '+(selected+1)+' of '+state.clips.length+' · '+stamp(T.length(clip));
     }
-    refresh();
+    if (m) {
+      $('musicIn').max = m.out-.01;
+      $('musicOut').min = m.in+.01;
+      $('musicStart').max = total() ? Math.max(0,total()-.01) : 999999;
+      $('musicEnd').min = m.start+.01;
+      $('musicEnd').max = m.start+(media.get(m.id).duration-m.in)/m.speed;
+      $('musicEnd').value = round(m.start+T.length(m));
+      $('musicOut').value = round(m.out);
+    }
+    if (title) {
+      $('textStart').max = Math.min(total(),title.end)-.01;
+      $('textEnd').min = title.start+.01;
+      $('textEnd').max = total();
+    }
+    $('total').textContent = stamp(total());
+    tracks(); sync();
   };
 }
 function clipPanel() {
@@ -48,7 +70,7 @@ function clipPanel() {
   const item = media.get(clip.id);
   $('clip').innerHTML = `
     <h2 class="filename">${safe(item.file.name)}</h2>
-    <p>Clip ${selected+1} of ${state.clips.length} · ${stamp(T.length(clip))}</p>
+    <p id="clipInfo">Clip ${selected+1} of ${state.clips.length} · ${stamp(T.length(clip))}</p>
     <div class="group">
       <h3>Source range · seconds</h3>
       <div class="pair">${number('clipIn','In',clip.in,0,clip.out-.01)}${number('clipOut','Out',clip.out,clip.in+.01,item.duration)}</div>
@@ -401,4 +423,3 @@ function titleAt(e) {
   const y = (e.clientY-b.top)*picture.height/b.height;
   return hitboxes.find(box=>Math.abs(x-box.x)<=box.halfWidth && Math.abs(y-box.y)<=box.halfHeight)?.index ?? -1;
 }
-

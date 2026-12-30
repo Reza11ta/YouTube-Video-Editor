@@ -10,7 +10,7 @@ const filename = () => ($('name').value.trim().replace(/[<>:"/\\|?*]/g, '-') || 
 function settings() {
   const [width,height] = T.resolution(state.frame.ratio, +$('quality').value);
   const fps = +$('fps').value, mp4 = $('format').value === 'mp4';
-  const bitrate = Math.round(width*height*(fps > 30 ? 8 : 5.8));
+  const bitrate = Math.round(width*height*(fps > 60 ? 12 : fps > 30 ? 8 : 5.8));
   return {width,height,fps,bitrate,mp4};
 }
 function summary() {
