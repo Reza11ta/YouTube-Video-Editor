@@ -132,9 +132,10 @@ function numeric(id, apply) {
   };
 }
 function fadeFields(id, track) {
+  const step = id === 'video' ? .01 : .1;
   return `<div class="pair fade-fields">
-    ${number(id+'FadeIn','Fade in',track.fadeIn || 0,0,99999,.1)}
-    ${number(id+'FadeOut','Fade out',track.fadeOut || 0,0,99999,.1)}
+    ${number(id+'FadeIn','Fade in',track.fadeIn || 0,0,99999,step)}
+    ${number(id+'FadeOut','Fade out',track.fadeOut || 0,0,99999,step)}
   </div>`;
 }
 function bindFades(id, track) {
@@ -372,16 +373,22 @@ function canvasPanel() {
         <label title="Custom color" class="color-well"><input aria-label="Custom background color" id="background" type="color" value="${f.color}"></label>
       </div>
     </div>`;
-  const set = (values) => {
+  const set = (values, videoFades) => {
     remember();
     Object.assign(f,values);
+    if (videoFades) {
+      state.fadeIn = videoFades.fadeIn;
+      state.fadeOut = videoFades.fadeOut;
+      fadeScope = 'video';
+      clipPanel();
+    }
     canvasPanel(); layout();
   };
   const transform = { x:0, y:0, zoom:1 };
   $('center').onclick = () => set(transform);
-  const preset = frame => { $('quality').value = '1080'; set(frame); };
+  const preset = (frame, videoFades) => { $('quality').value = '1080'; set(frame, videoFades); };
   $('long').onclick = () => preset(T.frame());
-  $('shorts').onclick = () => preset({...T.frame('9:16',1.5),blur:true});
+  $('shorts').onclick = () => preset({...T.frame('9:16',2.51),blur:true}, {fadeIn:0.12, fadeOut:1.5});
   document.querySelectorAll('[data-ratio]').forEach(b => b.onclick = () => set({...transform,ratio:b.dataset.ratio}));
   slider('zoom','×',v => { f.zoom=v; paint(); });
   numeric('posX',v => f.x=v);

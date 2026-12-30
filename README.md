@@ -14,7 +14,7 @@ All processing runs locally. The editor works offline without installation, a bu
 
 ## Make a Short
 
-1. Choose **Canvas → Shorts** for a 1080 × 1920 frame, 1.5× zoom and a blurred background. Drag the picture to keep the subject in view. Choose **Solid** for a custom background color.
+1. Choose **Canvas → Shorts** for a 1080 × 1920 frame, 2.51× zoom and a blurred background. The full video fades in over 0.12 seconds and out over 1.5 seconds. Music settings stay unchanged. Drag the picture to keep the subject in view. Choose **Solid** for a custom background color.
 2. Click the ruler or type a time in the preview clock. Press **S** at both ends of an unwanted section, click that section and press **Delete**. The remaining clips move together. Use **Keep only** to isolate one clip.
 3. Open **Clip** for numeric source trims and playback speed. Use **Audio** to add music, listen to it on its own and set the two volume levels independently.
 4. Drag the music strip to move it or drag either edge to trim it. **In / Out** selects seconds from the song. **Start / End** sets its placement on the timeline. Music and captions keep their timeline positions when you cut video, so check their timing after a cut.
