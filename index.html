@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Framecut · Video editor</title>
+  <link rel="stylesheet" href="style.css">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark' } catch {}</script>
+  <script defer src="assets/icons.js"></script>
+  <script defer src="assets/demo.js"></script>
+  <script defer src="timeline.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#b59aff" d="M4 3h25L23 11H9L4 18Z"/>
+        <path fill="#895aff" d="M4 22l6-8h13l-6 8h-6l-7 8z"/>
+      </svg>Framecut
+    </div>
+    <i class="divider"></i>
+    <label class="project"><input id="name" aria-label="Project name" maxlength="64" value="Untitled project" spellcheck="false"><i data-icon="pencil"></i></label>
+    <span id="demoBadge" hidden>Demo</span>
+    <div class="spacer"></div>
+    <button id="new" title="New project" data-icon="file-plus">New project</button>
+    <i class="divider"></i>
+    <button id="undo" data-icon="undo-2" title="Undo (Ctrl+Z)" disabled></button>
+    <button id="redo" data-icon="redo-2" title="Redo (Ctrl+Y)" disabled></button>
+    <i class="divider"></i>
+    <button id="theme" title="Switch theme"></button>
+    <button id="export" class="primary" data-icon="arrow-up-from-line" disabled>Export</button>
+  </header>
+  <main>
+    <aside id="library" class="panel">
+      <nav class="tabs" aria-label="Tools">
+        <button data-tab="media" data-icon="folder-open" class="active">Media</button>
+        <button data-tab="audio" data-icon="eighth-notes">Audio</button>
+        <button data-tab="text" data-icon="type">Text</button>
+      </nav>
+      <div class="scroll">
+        <section id="media">
+          <button id="import"><i data-icon="upload"></i><strong>Import media</strong><small>or drop video and audio here</small></button>
+          <input id="files" type="file" hidden multiple accept="video/*,audio/*,.mkv,.mov,.m4a">
+          <div class="row library-title"><h2>Project media</h2><span id="count"></span></div>
+          <div id="assets"></div>
+          <p id="demoNote" hidden>Your first video replaces this demo.</p>
+        </section>
+        <section id="audio" hidden></section>
+        <section id="text" hidden></section>
+      </div>
+    </aside>
+    <section id="monitor" class="panel">
+      <div class="row panel-title"><h2>Preview</h2><span id="dimensions"></span></div>
+      <div id="stage">
+        <canvas id="picture" width="960" height="540" hidden></canvas>
+        <button id="empty" data-icon="video">Import a video to start</button>
+      </div>
+      <div class="transport">
+        <div class="row time"><b id="now">00:00.00</b><span>/</span><span id="total">00:00.00</span></div>
+        <div class="row playback">
+          <button id="back" title="Step back (Left arrow)" data-icon="step-back"></button>
+          <button id="play" title="Play (Space)" data-icon="play"></button>
+          <button id="forward" title="Step forward (Right arrow)" data-icon="step-forward"></button>
+        </div>
+        <div class="row end">
+          <button id="monitorMute" title="Mute preview" data-icon="volume-2"></button>
+          <button id="fullscreen" title="Full screen" data-icon="maximize"></button>
+        </div>
+      </div>
+    </section>
+    <aside id="inspector" class="panel">
+      <nav class="tabs" aria-label="Properties">
+        <button data-tab="canvas" data-icon="ratio" class="active">Canvas</button>
+        <button data-tab="clip" data-icon="sliders-horizontal">Clip</button>
+      </nav>
+      <div class="scroll">
+        <section id="canvas"></section>
+        <section id="clip" hidden></section>
+      </div>
+    </aside>
+  </main>
+  <section id="timeline" class="panel">
+    <div class="toolbar row">
+      <button id="split" title="Split at playhead (S)" data-icon="scissors" disabled>Split</button>
+      <button id="delete" title="Delete selection (Delete)" data-icon="trash" disabled>Delete</button>
+      <button id="keep" title="Keep only the selected clip" data-icon="crop" disabled>Keep only</button>
+      <div class="spacer"></div>
+      <button id="shortcuts" title="Keyboard shortcuts" data-icon="keyboard"></button>
+      <i class="divider"></i>
+      <button id="zoomOut" title="Zoom out" data-icon="zoom-out"></button>
+      <input id="scale" type="range" min="0" max="100" value="0" aria-label="Timeline zoom">
+      <button id="zoomIn" title="Zoom in" data-icon="zoom-in"></button>
+      <button id="fit" title="Fit timeline" data-icon="scan"></button>
+    </div>
+    <div id="tracks">
+      <div id="headers"></div>
+      <div id="viewport">
+        <div id="rail">
+          <div id="ruler"></div>
+          <div id="videoTrack"></div>
+          <div id="musicTrack"></div>
+          <div id="titlesTrack" hidden></div>
+          <div id="head"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div id="drop" hidden><i data-icon="upload"></i> Drop files to import</div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="message">
+    <form method="dialog"><h1></h1><div class="content"></div><div class="row end"><button value="cancel">Cancel</button><button class="primary" value="ok">OK</button></div></form>
+  </dialog>
+</body>
+</html>
