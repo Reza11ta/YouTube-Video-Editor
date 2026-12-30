@@ -1,0 +1,219 @@
+'use strict';
+
+function controls() {
+  audioPanel();
+  clipPanel();
+}
+
+// A pointer gesture (or one keyboard edit) is a single undo operation.
+function range(id, label, value, min, max, step, unit) {
+  return `<label class="slider"><span>${label}</span><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${value}${unit}</output></label>`;
+}
+function slider(id, unit, update, end = () => {}) {
+  const el = $(id);
+  fillRange(el);
+  let active = false;
+  el.oninput = () => {
+    if (!active) remember();
+    active = true;
+    fillRange(el);
+    el.nextElementSibling.textContent = el.value + unit;
+    update(el.valueAsNumber);
+  };
+  el.onchange = () => { active = false; end(); };
+}
+function number(id, label, value, min = 0, max = 999999, step = .01) {
+  return `<label class="field">${label}<input type="number" id="${id}" value="${round(value)}" min="${min}" max="${max}" step="${step}"></label>`;
+}
+function numeric(id, apply) {
+  const el = $(id);
+  el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  el.onchange = () => {
+    if (Number.isFinite(el.valueAsNumber)) {
+      pause();
+      remember();
+      apply(T.clamp(el.valueAsNumber, +el.min, +el.max));
+    }
+    refresh();
+  };
+}
+function clipPanel() {
+  const clip = state.clips[selected];
+  if (!clip) {
+    $('clip').innerHTML = '<p>Select a video clip on the timeline to edit it.</p>';
+    return;
+  }
+  const item = media.get(clip.id);
+  $('clip').innerHTML = `
+    <h2 class="filename">${safe(item.file.name)}</h2>
+    <p>Clip ${selected+1} of ${state.clips.length} · ${stamp(T.length(clip))}</p>
+    <div class="group">
+      <h3>Source range · seconds</h3>
+      <div class="pair">${number('clipIn','In',clip.in,0,clip.out-.01)}${number('clipOut','Out',clip.out,clip.in+.01,item.duration)}</div>
+    </div>
+    <div class="group">
+      ${range('videoSpeed','Clip speed',clip.speed,.25,4,.05,'×')}
+      <button id="allSpeed" class="secondary">Apply speed to all clips</button>
+    </div>
+    <div class="group">${range('clipVolume','Video volume',Math.round(state.volume*100),0,100,1,'%')}<p>Volume applies to all video clips.</p></div>`;
+  const toClip = () => current = T.duration(state.clips.slice(0,selected));
+  numeric('clipIn', n => { clip.in = n; toClip(); });
+  numeric('clipOut', n => { clip.out = n; toClip(); });
+  slider('videoSpeed','×', value => {
+    pause();
+    const {clip: at, source, index} = T.locate(state.clips,current);
+    clip.speed = value;
+    current = T.duration(state.clips.slice(0,index)) + (source-at.in)/at.speed;
+    $('total').textContent = stamp(total());
+    tracks();
+  },refresh);
+  $('allSpeed').onclick = () => {
+    pause(); remember();
+    state.clips.forEach(other => other.speed = clip.speed);
+    toClip(); refresh();
+  };
+  videoVolume('clipVolume');
+}
+function videoVolume(id) {
+  slider(id,'%', value => {
+    state.volume = value / 100;
+    if (player()) checkSound(player(), state.volume);
+    const other = $(id === 'videoVolume' ? 'clipVolume' : 'videoVolume');
+    if (other) {
+      other.value = value;
+      other.nextElementSibling.textContent = value + '%';
+      fillRange(other);
+    }
+  });
+}
+let solo, soloFrame;
+function stopSolo() {
+  if (!solo) return;
+  cancelAnimationFrame(soloFrame);
+  solo.pause();
+  solo = null;
+  if ($('solo')) buttonIcon('solo','play','Listen to music');
+}
+async function listen() {
+  if (solo) return stopSolo();
+  pause();
+  const m = state.music;
+  solo = media.get(m.id).el;
+  solo.currentTime = m.in;
+  solo.playbackRate = m.speed;
+  solo.muted = false;
+  solo.volume = m.volume;
+  buttonIcon('solo','pause','Stop listening');
+  function check() {
+    if (!solo || solo.ended || solo.currentTime >= m.out) stopSolo();
+    else soloFrame = requestAnimationFrame(check);
+  }
+  try { await solo.play(); check(); } catch { stopSolo(); }
+}
+function audioPanel() {
+  const m = state.music, item = m && media.get(m.id);
+  const end = m ? m.start + T.length(m) : 0;
+  $('audio').innerHTML = `
+    <h2>Original audio</h2>
+    ${range('videoVolume','Video volume',Math.round(state.volume*100),0,100,1,'%')}
+    <div class="group">
+      <div class="row"><h2>Background music</h2><div class="spacer"></div>
+        <button id="chooseMusic" title="Import music" class="secondary">${icon(m?'refresh-ccw':'plus')}${m?'':'Add'}</button>
+        <input type="file" id="musicFile" hidden accept="audio/*,.m4a">
+      </div>
+      ${m ? `<div class="row song"><button id="solo" title="Listen to music">${icon('play')}</button>
+        <span class="filename">${safe(item.file.name)}</span><button id="removeMusic" title="Remove music">${icon('trash')}</button></div>
+        ${range('musicVolume','Volume',Math.round(m.volume*100),0,100,1,'%')}
+        ${range('musicSpeed','Speed',m.speed,.25,4,.05,'×')}
+        <h3>On timeline · seconds</h3>
+        <div class="pair">${number('musicStart','Start',m.start,0,total()?Math.max(0,total()-.01):999999)}${number('musicEnd','End',end,m.start+.01,m.start+(item.duration-m.in)/m.speed)}</div>
+        <h3>In music file · seconds</h3>
+        <div class="pair">${number('musicIn','In',m.in,0,m.out-.01)}${number('musicOut','Out',m.out,m.in+.01,item.duration)}</div>
+        <p>Drag music to move it. Drag either edge to trim. Audio stops when the video ends.</p>`
+       : '<p>Import a song or add one from Media.</p>'}
+    </div>`;
+  videoVolume('videoVolume');
+  $('chooseMusic').onclick = () => $('musicFile').click();
+  $('musicFile').onchange = e => { if (e.target.files.length) loadFiles([...e.target.files]); };
+  if (!m) return;
+  $('solo').onclick = listen;
+  $('removeMusic').onclick = () => { kind = 'music'; discard(false); };
+  slider('musicVolume','%', value => {
+    m.volume = value/100;
+    item.el.volume = m.volume;
+    if (!solo) checkSound(item.el,m.volume);
+  });
+  slider('musicSpeed','×',value => {
+    m.speed = value;
+    item.el.playbackRate = value;
+    $('musicEnd').value = round(m.start+T.length(m));
+    if (!solo) syncMusic();
+    tracks();
+  }, () => { $('musicEnd').max = m.start+(item.duration-m.in)/m.speed; });
+  numeric('musicStart', value => m.start = value);
+  numeric('musicEnd', value => m.out = Math.min(item.duration, m.in + (value-m.start)*m.speed));
+  numeric('musicIn', value => m.in = value);
+  numeric('musicOut', value => m.out = value);
+}
+function editMusic(event) {
+  const m = state.music, old = {...m}, trim = event.target.dataset.trim;
+  const fileDuration = media.get(m.id).duration;
+  let moved = false;
+  pause(); selection();
+  drag(event, e => {
+    const dx = e.clientX - event.clientX;
+    if (!moved && Math.abs(dx)<3) return;
+    if (!moved) remember();
+    moved = true;
+    const delta = dx/pps;
+    if (trim === 'left') {
+      const diff = T.clamp(delta, -Math.min(old.start,old.in/m.speed), Math.min(T.length(old),total()-old.start)-.02);
+      m.in = old.in + diff*m.speed;
+      m.start = old.start + diff;
+    } else if (trim === 'right') {
+      const end = Math.min(T.length(old),total()-old.start)+delta;
+      m.out = T.clamp(m.in+end*m.speed, m.in+.01, fileDuration);
+    } else m.start = T.clamp(old.start+delta, 0, Math.max(0,total()-.03));
+    musicLane(); drawWave(); selection();
+  }, () => {
+    if (!moved && !trim) seek((event.clientX - rail.getBoundingClientRect().left)/pps);
+    audioPanel();
+  });
+}
+
+async function waveform(item) {
+  const audio = await item.input.getPrimaryAudioTrack();
+  if (!audio || !await audio.canDecode()) return;
+  // A fixed-size peak envelope avoids retaining decoded audio for long songs.
+  const peaks = new Float32Array(Math.min(48000, Math.ceil(item.duration*320)));
+  const sink = new MB.AudioBufferSink(audio);
+  for await (const {buffer,timestamp} of sink.buffers()) {
+    if (!media.has(item.id)) return;
+    const data = buffer.getChannelData(0);
+    for (let i=0; i<data.length; i+=4) {
+      const index = Math.floor((timestamp+i/buffer.sampleRate)*peaks.length/item.duration);
+      if (Math.abs(data[i]) > peaks[index]) peaks[index] = Math.abs(data[i]);
+    }
+  }
+  item.peaks = peaks;
+  drawWave();
+}
+function drawWave() {
+  const wave = $('wave'), m = state.music;
+  if (!m || !wave) return;
+  const item = media.get(m.id);
+  if (!item.peaks) return;
+  const {peaks} = item;
+  const width = wave.width = Math.min(10000,wave.clientWidth), height = wave.height = wave.clientHeight;
+  const ctx = wave.getContext('2d');
+  ctx.fillStyle = getComputedStyle(wave).color;
+  const start = m.in/item.duration*peaks.length;
+  const samples = Math.min(m.out-m.in,(total()-m.start)*m.speed)*peaks.length/item.duration;
+  for (let x=0; x<width; x+=3) {
+    const first = Math.floor(start+x/width*samples);
+    let peak = 0;
+    for (let i=first; i<start+(x+3)/width*samples && i<peaks.length; i++) peak = Math.max(peak,peaks[i]);
+    const h = Math.max(1,Math.round(peak*height));
+    ctx.fillRect(x,(height-h)/2,2,h);
+  }
+}

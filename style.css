@@ -154,3 +154,31 @@ dialog::backdrop{background:#05050bb3;backdrop-filter:blur(4px)}
 kbd{background:var(--soft);padding:3px 8px;border-radius:4px;font-size:12px}
 @media(max-height:820px){#tracks{--gap:6px;padding-bottom:9px;--lanes:28px minmax(0,1.2fr) minmax(0,1fr)}}
 
+
+/* Inspector forms */
+.group{display:grid;gap:13px;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.filename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+.secondary{background:var(--soft);border:1px solid var(--line);font-size:12px}
+.slider{display:grid;grid-template-columns:auto minmax(28px,1fr) 43px;align-items:center;gap:10px;font-size:12px}
+.slider output{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--accent)}
+.slider input{width:100%}
+h2+.slider{margin-top:14px}
+h2+p{margin-top:5px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.field{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.field input,select,textarea{width:100%;min-width:0;background:var(--soft);border:1px solid var(--line);padding:7px 8px;border-radius:7px;color:var(--ink);font-size:12px}
+.song{background:var(--soft);border-radius:7px;padding:3px 0;font-size:12px}
+.song button{padding:0}
+.song button .icon,#chooseMusic .icon{width:15px}
+#solo{color:var(--mint)}
+.music-block{cursor:grab}
+.music-block:active{cursor:grabbing}
+#musicTrack canvas{position:absolute;top:24px;left:9px;width:calc(100% - 18px);height:calc(100% - 30px)}
+[data-trim]{position:absolute;inset-block:0;width:10px;cursor:ew-resize}
+[data-trim=left]{left:0}
+[data-trim=right]{right:0}
+[data-trim]:hover,.chosen [data-trim]{background:var(--active)}
+[data-trim]:before{content:"";position:absolute;left:4px;top:35%;height:30%;width:2px;background:white;opacity:0}
+[data-trim]:hover:before,.chosen [data-trim]:before{opacity:1}
+@media(max-height:820px){.group{gap:10px;padding-top:12px;margin-top:12px}.slider{gap:6px}}
+

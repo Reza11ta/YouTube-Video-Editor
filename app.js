@@ -36,6 +36,7 @@ function theme(mode) {
   buttonIcon('theme', next === 'dark' ? 'moon' : 'sun', 'Switch to ' + next + ' mode');
   $('theme').onclick = () => {
     theme(next);
+    drawWave();
     try { localStorage.setItem('theme', next); } catch {}
   };
 }
@@ -284,6 +285,7 @@ function tick() {
   if (playing) raf = requestAnimationFrame(tick);
 }
 function pause() {
+  stopSolo();
   playing = false;
   cancelAnimationFrame(raf);
   for (const {el} of media.values()) el.pause();
@@ -324,6 +326,7 @@ function refresh() {
   for (const id of transport) $(id).disabled = !total();
   layout();
   tracks();
+  controls();
   sync();
 }
 function start() {
@@ -390,7 +393,7 @@ function selection() {
 async function prepare(item) {
   try {
     const input = item.input = new MB.Input({formats: MB.ALL_FORMATS, source: new MB.BlobSource(item.file)});
-    if (item.audio) return;
+    if (item.audio) return await waveform(item);
     const track = await input.getPrimaryVideoTrack();
     if (!track || !await track.canDecode()) return;
     const sink = new MB.CanvasSink(track, {width: 160, height: 90, fit: 'cover', poolSize: 2});
@@ -459,13 +462,14 @@ function tracks() {
   }).join('') || '<p>Import or add a video from Media</p>';
   $('headers').innerHTML = '<div class="ruler-space"></div>' + trackLabel('Video','video') + trackLabel('Music','eighth-notes');
   musicLane();
+  drawWave();
   selection();
   position();
 }
 function musicLane() {
   const m = state.music;
-  $('musicTrack').innerHTML = m ? `<div class="block music-block" data-kind="music" style="left:${m.start*pps}px;width:${Math.max(0,Math.min(T.length(m),total()-m.start)*pps)}px"><span>${icon('eighth-notes')}${safe(media.get(m.id).file.name)}</span></div>` : '<button id="addMusic">+ Add music</button>';
-  if ($('addMusic')) $('addMusic').onclick = () => tab('audio');
+  $('musicTrack').innerHTML = m ? `<div class="block music-block" data-kind="music" style="left:${m.start*pps}px;width:${Math.max(0,Math.min(T.length(m),total()-m.start)*pps)}px"><canvas id="wave"></canvas><span>${icon('eighth-notes')}${safe(media.get(m.id).file.name)}</span><i data-trim="left"></i><i data-trim="right"></i></div>` : '<button id="addMusic">+ Add music</button>';
+  if ($('addMusic')) $('addMusic').onclick = () => { tab('audio'); $('musicFile').click(); };
 }
 function scaleTimeline(value) {
   const before = current * pps - viewport.scrollLeft;
@@ -493,7 +497,11 @@ rail.onpointerdown = event => {
   if (block) {
     kind = block.dataset.kind;
     if (kind === 'video') selected = Number(block.dataset.index);
-    if (kind === 'music') tab('audio');
+    if (kind === 'music') {
+      tab('audio');
+      return editMusic(event);
+    }
+    if (kind === 'video') clipPanel();
     selection();
   }
   const scrub = e => seek((e.clientX - rail.getBoundingClientRect().left) / pps);
