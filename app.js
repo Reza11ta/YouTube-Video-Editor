@@ -172,7 +172,7 @@ async function loadFiles(files) {
   $('import').disabled = $('empty').disabled = true;
   $('import').querySelector('span').textContent = 'Reading files…';
   pause();
-  let addedMusic = false;
+  let addedMusic = false, firstVideo = -1;
   try {
     for (const file of files) {
       try {
@@ -183,12 +183,17 @@ async function loadFiles(files) {
         if (!m.audio || !addedMusic) {
           remember();
           attach(m);
+          if (!m.audio && firstVideo < 0) firstVideo = selected;
         }
         if (m.audio) addedMusic = true;
         prepare(m);
       } catch (err) {
         toast(file.name + ' · ' + err.message);
       }
+    }
+    if (firstVideo >= 0) {
+      selected = firstVideo;
+      current = T.duration(state.clips.slice(0,selected));
     }
     if (addedMusic) tab('audio');
   } finally {
@@ -603,6 +608,7 @@ document.onkeydown = event => {
     : {s:'split',delete:'delete',backspace:'delete',' ':'play'}[key];
   if (action) { event.preventDefault(); $(action).click(); }
   if (!cmd && total() && ['arrowleft','arrowright','home','end'].includes(key)) {
+    if (event.target.matches('input[type=range]')) return;
     event.preventDefault();
     const step = event.shiftKey ? 1 : stepTime(key === 'arrowleft' ? -1 : 1);
     seek(key === 'home' ? 0 : key === 'end' ? total() : current + (key === 'arrowleft' ? -step : step));

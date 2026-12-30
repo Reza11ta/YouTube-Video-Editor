@@ -64,8 +64,8 @@ function numeric(id, apply) {
       $('musicOut').min = m.in+.01;
       $('musicEnd').min = m.start+.01;
       $('musicEnd').max = m.start+(media.get(m.id).duration-m.in)/m.speed;
-      $('musicEnd').value = round(m.start+T.length(m));
-      $('musicOut').value = round(m.out);
+      $('musicEnd').value = $('musicEnd').defaultValue = round(m.start+T.length(m));
+      $('musicOut').value = $('musicOut').defaultValue = round(m.out);
     }
     $('total').textContent = stamp(total());
     tracks(); sync();
@@ -180,7 +180,7 @@ function audioPanel() {
   slider('musicSpeed','×',value => {
     m.speed = value;
     item.el.playbackRate = value;
-    $('musicEnd').value = round(m.start+T.length(m));
+    $('musicEnd').value = $('musicEnd').defaultValue = round(m.start+T.length(m));
     if (!solo) syncMusic();
     tracks();
   }, () => { $('musicEnd').max = m.start+(item.duration-m.in)/m.speed; });
@@ -201,7 +201,7 @@ function editMusic(event) {
     moved = true;
     const delta = dx/pps;
     if (trim === 'left') {
-      const diff = T.clamp(delta, -Math.min(old.start,old.in/m.speed), Math.min(T.length(old),total()-old.start)-.02);
+      const diff = T.clamp(delta, -Math.min(old.start,old.in/m.speed), Math.max(0,Math.min(T.length(old),total()-old.start)-.02));
       m.in = old.in + diff*m.speed;
       m.start = old.start + diff;
     } else if (trim === 'right') {
