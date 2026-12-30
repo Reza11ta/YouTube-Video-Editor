@@ -23,6 +23,14 @@ All processing runs locally. The editor works offline without installation, a bu
 
 For horizontal footage, **Long video** sets a 1920 × 1080 canvas. Square and 4:5 frames are also available. The canvas settings apply to the entire video. Speed changes also change audio pitch. Muting the preview leaves export volume unchanged.
 
+## Filters and fades
+
+- **Filters** shows eight looks using the current video frame. Pick a thumbnail and adjust **Intensity**. **Original** bypasses the filter, while **Reset** also restores intensity to 100%. Filters affect the video and its blurred background. Captions keep their colors.
+- **Clip → Fade** controls the fade from black and back to black. Choose **Full video** for the beginning and end of the whole edit or **This clip** for the selected segment. Splitting keeps the fades on the original outer edges. Video fades include captions and leave the original audio unchanged.
+- **Audio → Music fade** adjusts the soundtrack independently. Fade times follow the trimmed music at its chosen playback speed. If the video ends first, the music fades out at the video end.
+
+Enter durations in seconds. Zero disables a fade. If the two durations exceed the available time, both shrink proportionally to fit. Filters and fades are included in MP4 and WebM exports.
+
 ## Export options
 
 | Setting | Choices |

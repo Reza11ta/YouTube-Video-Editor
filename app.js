@@ -280,12 +280,18 @@ function checkSound(el, volume) {
   if (Math.abs(el.volume-volume) > 1e-6) el.volume = volume;
   if (el.muted !== (muted || !volume)) el.muted = muted || !volume;
 }
+function musicLength(m) {
+  const available = total() - m.start;
+  // The solo player also works before a video has been added.
+  return available > 0 ? Math.min(T.length(m),available) : T.length(m);
+}
 function syncMusic() {
   const m = state.music;
   if (!m) return;
   const el = media.get(m.id).el;
   const time = T.musicTime(m, current);
-  checkSound(el, m.volume);
+  const gain = (m.fadeIn || m.fadeOut) ? T.fade(m,current-m.start,musicLength(m)) : 1;
+  checkSound(el, m.volume * gain);
   if (!playing || time === null) { el.pause(); return; }
   if (el.playbackRate !== m.speed) el.playbackRate = m.speed;
   if (el.paused || Math.abs(el.currentTime - time) > .08) el.currentTime = time;

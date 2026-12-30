@@ -116,7 +116,7 @@ async function sources() {
 
 // Hold only the current packet per track. The mix clock is a global sample index,
 // so adjacent cuts share the exact same boundary even at fractional speeds.
-function audioReader(track, clip, start, volume) {
+function audioReader(track, clip, start, volume, fadeDuration = 0) {
   if (!track || !volume) return null;
   const iterator = new MB.AudioBufferSink(track).buffers(Math.max(0,clip.in-.1),clip.out+.05);
   let packet, finished = false, channels;
@@ -141,8 +141,9 @@ function audioReader(track, clip, start, volume) {
         const index = Math.min(Math.floor(pos),packet.buffer.length-1);
         const next = Math.min(index+1,packet.buffer.length-1), frac = pos-index;
         const [l,r] = channels;
-        left[n-offset] += volume * (l[index]*(1-frac)+l[next]*frac);
-        right[n-offset] += volume * (r[index]*(1-frac)+r[next]*frac);
+        const gain = fadeDuration ? volume * T.fade(clip,n/sampleRate-start,fadeDuration) : volume;
+        left[n-offset] += gain * (l[index]*(1-frac)+l[next]*frac);
+        right[n-offset] += gain * (r[index]*(1-frac)+r[next]*frac);
       }
     }
   };
@@ -177,7 +178,8 @@ async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
   output.addVideoTrack(video,{frameRate:fps});
   if (audio) output.addAudioTrack(audio);
   const m = state.music;
-  const music = m && audioReader(tracks.get(m.id)?.audio,m,m.start,m.volume);
+  const music = m && audioReader(tracks.get(m.id)?.audio,m,m.start,m.volume,
+    m.fadeIn || m.fadeOut ? musicLength(m) : 0);
   const frames = Math.ceil(total()*fps-1e-7);
   let frame = 0, start = 0, sample = 0, updated = 0;
   try {

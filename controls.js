@@ -221,11 +221,14 @@ async function listen() {
   solo.currentTime = m.in;
   solo.playbackRate = m.speed;
   solo.muted = false;
-  solo.volume = m.volume;
+  solo.volume = m.fadeIn ? 0 : m.volume;
   buttonIcon('solo','pause','Stop listening');
   function check() {
-    if (!solo || solo.ended || solo.currentTime >= m.out) stopSolo();
-    else soloFrame = requestAnimationFrame(check);
+    if (!solo || solo.ended) return stopSolo();
+    const elapsed = (solo.currentTime-m.in)/m.speed, duration = musicLength(m);
+    if (elapsed >= duration) return stopSolo();
+    solo.volume = m.volume * T.fade(m,elapsed,duration);
+    soloFrame = requestAnimationFrame(check);
   }
   try { await solo.play(); check(); } catch { stopSolo(); }
 }
@@ -244,6 +247,8 @@ function audioPanel() {
         <span class="filename">${safe(item.file.name)}</span><button id="removeMusic" title="Remove music">${icon('trash')}</button></div>
         ${range('musicVolume','Volume',Math.round(m.volume*100),0,100,1,'%')}
         ${range('musicSpeed','Speed',m.speed,.25,4,.05,'×')}
+        <h3>Music fade · seconds</h3>
+        ${fadeFields('music',m)}
         <h3>On timeline · seconds</h3>
         <div class="pair">${number('musicStart','Start',m.start,0,total()?Math.max(0,total()-.01):999999)}${number('musicEnd','End',end,m.start+.01,m.start+(item.duration-m.in)/m.speed)}</div>
         <h3>In music file · seconds</h3>
@@ -255,12 +260,12 @@ function audioPanel() {
   $('chooseMusic').onclick = () => $('musicFile').click();
   $('musicFile').onchange = e => { if (e.target.files.length) loadFiles([...e.target.files]); };
   if (!m) return;
+  bindFades('music',m);
   $('solo').onclick = listen;
   $('removeMusic').onclick = () => { kind = 'music'; discard(false); };
   slider('musicVolume','%', value => {
     m.volume = value/100;
-    item.el.volume = m.volume;
-    if (!solo) checkSound(item.el,m.volume);
+    if (!solo) syncMusic();
   });
   slider('musicSpeed','×',value => {
     m.speed = value;
@@ -327,12 +332,13 @@ function drawWave() {
   const ctx = wave.getContext('2d');
   ctx.fillStyle = getComputedStyle(wave).color;
   const start = m.in/item.duration*peaks.length;
-  const samples = Math.min(m.out-m.in,(total()-m.start)*m.speed)*peaks.length/item.duration;
+  const duration = musicLength(m);
+  const samples = duration*m.speed*peaks.length/item.duration;
   for (let x=0; x<width; x+=3) {
     const first = Math.floor(start+x/width*samples);
     let peak = 0;
     for (let i=first; i<start+(x+3)/width*samples && i<peaks.length; i++) peak = Math.max(peak,peaks[i]);
-    const h = Math.max(1,Math.round(peak*height));
+    const h = Math.max(1,Math.round(peak*height*T.fade(m,x/width*duration,duration)));
     ctx.fillRect(x,(height-h)/2,2,h);
   }
 }
