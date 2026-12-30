@@ -28,6 +28,7 @@ function tab(id) {
     $(btn.dataset.tab).hidden = !on;
   }
   panel.querySelector('.scroll').scrollTop = 0;
+  if (id === 'filters') filterPreviews();
 }
 document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => tab(btn.dataset.tab));
 function theme(mode) {
@@ -60,7 +61,8 @@ function message(title, html, confirm) {
 }
 
 function project() {
-  return { clips: [], titles: [], music: null, volume: 1, frame: T.frame() };
+  return { clips: [], titles: [], music: null, volume: 1, frame: T.frame(),
+    filter: 'Original', intensity: 100 };
 }
 const media = new Map();
 let state = project(), current = 0, selected = -1, kind = 'video', titleIndex = 0;
@@ -92,7 +94,9 @@ async function read(file) {
       thumb.height = Math.max(1, Math.round(480 * el.videoHeight / el.videoWidth));
       thumb.getContext('2d').drawImage(el, 0, 0, thumb.width, thumb.height);
       item.poster = thumb.toDataURL('image/jpeg', .88);
-      el.onseeked = () => { if (player() === el) paint(); };
+      el.onseeked = () => {
+        if (player() === el) { paint(); filterPreviews(); }
+      };
     }
     media.set(item.id, item);
     return item;
@@ -223,6 +227,7 @@ function draw(ctx, source, time) {
   const { width, height } = ctx.canvas;
   const sw = source.videoWidth || source.width, sh = source.videoHeight || source.height;
   const f = state.frame;
+  const effect = filterStyle(state.filter, state.intensity);
   const [x,y,w,h] = T.placement(f,width,height,sw,sh);
   if (f.blur && (x>0 || y>0 || x+w<width || y+h<height)) {
     const k = 192 / Math.min(width,height);
@@ -234,7 +239,7 @@ function draw(ctx, source, time) {
     const scale = Math.max(bw/sw, bh/sh) * 1.16;
     blurContext.fillStyle = f.color;
     blurContext.fillRect(0,0,bw,bh);
-    blurContext.filter = 'blur(5px) brightness(66%)';
+    blurContext.filter = (effect === 'none' ? '' : effect + ' ') + 'blur(5px) brightness(66%)';
     blurContext.drawImage(source,(bw-sw*scale)/2,(bh-sh*scale)/2,sw*scale,sh*scale);
     blurContext.filter = 'none';
     ctx.drawImage(backdrop,0,0,width,height);
@@ -242,7 +247,9 @@ function draw(ctx, source, time) {
     ctx.fillStyle = f.color;
     ctx.fillRect(0,0,width,height);
   }
+  if (effect !== 'none') ctx.filter = effect;
   ctx.drawImage(source,x,y,w,h);
+  if (effect !== 'none') ctx.filter = 'none';
   drawTitles(ctx,time);
 }
 function paint() {
@@ -319,6 +326,7 @@ function tick() {
 }
 function pause() {
   stopSolo();
+  if (playing) filterPreviews();
   playing = false;
   cancelAnimationFrame(raf);
   for (const {el} of media.values()) el.pause();

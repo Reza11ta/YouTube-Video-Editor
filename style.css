@@ -212,8 +212,14 @@ h2+p{margin-top:5px}
 [data-ratio="16:9"] i{width:22px;height:13px;margin:3px 0 2px}
 [data-ratio="9:16"] i{width:11px}
 [data-ratio="4:5"] i{width:15px}
-#center{min-height:22px;font-size:11px;font-weight:500;padding:0 2px;color:var(--muted);gap:5px}
-#center .icon{width:13px}
+#center,#resetFilter{min-height:22px;font-size:11px;font-weight:500;padding:0 2px;color:var(--muted);gap:5px}
+#center .icon,#resetFilter .icon{width:13px}
+#filters .slider{margin:14px 0}
+.looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.looks button{flex-direction:column;padding:3px 3px 6px;gap:5px;font-size:11px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.looks img{width:100%;height:clamp(46px,7vh,88px);object-fit:cover;border-radius:6px;background:var(--rail)}
+.looks button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--active)}
+@media(max-height:820px){.looks{gap:6px}.looks img{height:clamp(38px,6vh,50px)}#filters .slider{margin:10px 0}}
 .bg-controls button{flex:1;height:37px}
 .bg-controls i,.color-well{height:19px;width:19px;border-radius:5px;border:1px solid #9895ab55}
 #blur i{background:radial-gradient(at 10% 20%,#fff1ad,transparent 65%),linear-gradient(150deg,#ffd0ec,#dd79b4 50%,#514697)}

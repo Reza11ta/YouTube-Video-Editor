@@ -4,7 +4,65 @@ function controls() {
   audioPanel();
   clipPanel();
   canvasPanel();
+  filterPanel();
   textPanel();
+}
+
+// CSS swatches and both rendering canvases use the same color adjustments.
+const looks = {
+  'Original': () => 'none',
+  'Cinematic': k => `contrast(${1+.27*k}) saturate(${1-.26*k}) brightness(${1-.07*k}) hue-rotate(${-8*k}deg)`,
+  'Dark & Moody': k => `brightness(${1-.31*k}) contrast(${1+.28*k}) saturate(${1-.38*k})`,
+  'Vintage': k => `sepia(${.56*k}) contrast(${1-.17*k}) brightness(${1+.09*k})`,
+  'Black & White': k => `grayscale(${k}) contrast(${1+.12*k})`,
+  'Warm': k => `sepia(${.34*k}) saturate(${1+.38*k}) brightness(${1+.04*k})`,
+  'Cool': k => `invert(1) sepia(${.29*k}) invert(1) saturate(${1+.25*k}) brightness(${1+.07*k})`,
+  'Racing': k => `saturate(${1+.72*k}) contrast(${1+.25*k}) brightness(${1+.06*k})`
+};
+function filterStyle(name, amount) {
+  return amount ? looks[name](amount/100) : 'none';
+}
+function filterPanel() {
+  $('filters').innerHTML = `
+    <div class="row"><h2>Video filters</h2><div class="spacer"></div>
+      <button id="resetFilter">${icon('rotate-ccw')}Reset</button></div>
+    ${range('intensity','Intensity',state.intensity,0,100,1,'%')}
+    <div class="looks">${Object.keys(looks).map(name =>
+      `<button data-look="${safe(name)}" aria-pressed="${name===state.filter}">
+        <img alt="" draggable="false" style="filter:${filterStyle(name,100)}">${safe(name)}
+      </button>`).join('')}</div>
+    <p>Applies to all video clips.</p>`;
+  $('intensity').disabled = state.filter === 'Original';
+  $('resetFilter').disabled = state.filter === 'Original' && state.intensity === 100;
+  slider('intensity','%',value => { state.intensity = value; paint(); });
+  function choose(name, intensity) {
+    if (name === state.filter && intensity === state.intensity) return;
+    remember();
+    state.filter = name;
+    state.intensity = intensity;
+    filterPanel();
+    paint();
+  }
+  $('resetFilter').onclick = () => choose('Original',100);
+  $('filters').querySelector('.looks').onclick = e => {
+    const btn = e.target.closest('[data-look]');
+    if (btn) choose(btn.dataset.look,state.intensity);
+  };
+  filterPreviews();
+}
+function filterPreviews() {
+  if ($('filters').hidden) return;
+  const el = player();
+  let src = 'assets/intro.svg';
+  if (el && el.readyState >= 2) {
+    const tile = document.createElement('canvas');
+    tile.width = 200; tile.height = 110;
+    const k = Math.max(tile.width/el.videoWidth, tile.height/el.videoHeight);
+    const w = el.videoWidth*k, h = el.videoHeight*k;
+    tile.getContext('2d').drawImage(el,(tile.width-w)/2,(tile.height-h)/2,w,h);
+    src = tile.toDataURL('image/jpeg',.9);
+  } else if (el) src = media.get(T.locate(state.clips,current).clip.id).poster;
+  for (const img of $('filters').querySelectorAll('img')) img.src = src;
 }
 
 // A pointer gesture (or one keyboard edit) is a single undo operation.
