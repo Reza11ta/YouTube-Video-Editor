@@ -159,7 +159,8 @@ dialog::backdrop{background:#05050bb3;backdrop-filter:blur(4px)}
 .frames img{min-width:0;flex:1;object-fit:cover}
 .video-block span{padding:3px 8px;background:#151320cf;color:white;border-radius:4px}
 .music-block{background:var(--mint-bg);color:var(--mint)}
-#addMusic{color:var(--muted);font-size:12px}
+#rail button{color:var(--muted);font-size:12px;min-height:0;max-width:100%;overflow:hidden;padding:3px 10px}
+#rail #showMusic,#rail #showText{color:var(--accent)}
 #head{position:absolute;left:-1px;top:5px;bottom:-3px;width:2px;background:#fafaff;box-shadow:0 0 4px #09081aac;pointer-events:none;z-index:3}
 #head:before{content:"";position:absolute;left:-6px;top:0;width:14px;height:17px;background:inherit;clip-path:polygon(0 0,100% 0,100% 68%,50% 100%,0 68%);border-radius:3px}
 [data-theme=light] #head{background:#6c42dc}

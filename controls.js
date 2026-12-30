@@ -25,7 +25,23 @@ function slider(id, unit, update, end = () => {}) {
   el.onchange = () => { active = false; end(); };
 }
 function number(id, label, value, min = 0, max = 999999, step = .01) {
+  min = Math.min(min, value);
+  max = Math.max(max, value);
   return `<label class="field">${label}<input type="number" id="${id}" value="${round(value)}" min="${min}" max="${max}" step="${step}"></label>`;
+}
+// Edits can shorten the picture without changing the source trims or caption times.
+function updateTiming() {
+  const end = total(), title = state.titles[titleIndex];
+  if ($('musicStart')) $('musicStart').max = end ? Math.max(0,end-.01) : 999999;
+  if (!title || !$('textStart')) return;
+  $('textStart').max = Math.max(0,Math.min(end,title.end)-.01);
+  $('textEnd').min = Math.min(title.end,title.start+.01);
+  $('textEnd').max = Math.max(end,title.end);
+  $('textEnd').disabled = title.start >= end;
+  $('textStart').disabled = !end;
+  $('titleTiming').textContent = !end ? 'Add a video to adjust timing.'
+    : title.start >= end ? 'This text starts after the video ends. Set an earlier start time.'
+    : title.end > end ? 'Text stops when the video ends.' : 'Drag the text in Preview to move it.';
 }
 function numeric(id, apply) {
   const el = $(id);
@@ -37,25 +53,19 @@ function numeric(id, apply) {
     apply(T.clamp(el.valueAsNumber, +el.min, +el.max));
     el.value = el.defaultValue = round(T.clamp(el.valueAsNumber, +el.min, +el.max));
     // Keep the form mounted so a click on the next field still receives focus.
-    const m = state.music, clip = state.clips[selected], title = state.titles[titleIndex];
+    const m = state.music, clip = state.clips[selected];
     if (clip) {
-      $('clipIn').max = clip.out-.01;
-      $('clipOut').min = clip.in+.01;
+      $('clipIn').max = Math.max(clip.in,clip.out-.01);
+      $('clipOut').min = Math.min(clip.out,clip.in+.01);
       $('clipInfo').textContent = 'Clip '+(selected+1)+' of '+state.clips.length+' · '+stamp(T.length(clip));
     }
     if (m) {
       $('musicIn').max = m.out-.01;
       $('musicOut').min = m.in+.01;
-      $('musicStart').max = total() ? Math.max(0,total()-.01) : 999999;
       $('musicEnd').min = m.start+.01;
       $('musicEnd').max = m.start+(media.get(m.id).duration-m.in)/m.speed;
       $('musicEnd').value = round(m.start+T.length(m));
       $('musicOut').value = round(m.out);
-    }
-    if (title) {
-      $('textStart').max = Math.min(total(),title.end)-.01;
-      $('textEnd').min = title.start+.01;
-      $('textEnd').max = total();
     }
     $('total').textContent = stamp(total());
     tracks(); sync();
@@ -276,8 +286,9 @@ function canvasPanel() {
   };
   const transform = { x:0, y:0, zoom:1 };
   $('center').onclick = () => set(transform);
-  $('long').onclick = () => set(T.frame());
-  $('shorts').onclick = () => set({...T.frame('9:16',1.5),blur:true});
+  const preset = frame => { $('quality').value = '1080'; set(frame); };
+  $('long').onclick = () => preset(T.frame());
+  $('shorts').onclick = () => preset({...T.frame('9:16',1.5),blur:true});
   document.querySelectorAll('[data-ratio]').forEach(b => b.onclick = () => set({...transform,ratio:b.dataset.ratio}));
   slider('zoom','×',v => { f.zoom=v; paint(); });
   numeric('posX',v => f.x=v);
@@ -347,7 +358,7 @@ function textPanel() {
       <div class="pair">${number('textX','X %',title.x,0,100,1)}${number('textY','Y %',title.y,0,100,1)}</div>
       <h3>On timeline · seconds</h3>
       <div class="pair">${number('textStart','From',title.start,0,Math.min(total(),title.end)-.01)}${number('textEnd','To',title.end,title.start+.01,total())}</div>
-      <p>Drag the text in Preview to move it.</p>
+      <p id="titleTiming"></p>
     </div>` : `<p class="empty-text">${total()?'Add a title or caption at the playhead.':'Import a video before adding text.'}</p>`}`;
   $('addText').onclick = () => {
     pause();
@@ -359,6 +370,7 @@ function textPanel() {
     $('words').select();
   };
   if (!title) return;
+  updateTiming();
   $('removeText').onclick = () => { kind = 'title'; discard(false); };
   $('titleList').onchange = e => {
     titleIndex = +e.target.value; kind = 'title';
@@ -377,13 +389,21 @@ function textPanel() {
   numeric('textX', value => title.x=value);
   numeric('textY', value => title.y=value);
   numeric('textStart',value => { title.start=value; current=value; });
-  numeric('textEnd',value => title.end=value);
+  numeric('textEnd',value => {
+    title.end=value;
+    if (current >= value) current=title.start;
+  });
 }
 function titleLane() {
   const hasText = state.titles.length > 0;
   $('tracks').classList.toggle('has-text',hasText);
   $('titlesTrack').hidden = !hasText;
   if (hasText && $('headers').children.length === 3) $('headers').insertAdjacentHTML('beforeend',trackLabel('Text','type'));
+  if (hasText && state.titles.every(t => t.start >= total())) {
+    $('titlesTrack').innerHTML = '<button id="showText">Edit text timing</button>';
+    $('showText').onclick = () => { kind = 'title'; tab('text'); selection(); };
+    return;
+  }
   $('titlesTrack').innerHTML = state.titles.map((t,i) =>
     `<div class="block title-block" style="left:${t.start*pps}px;width:${(t.end-t.start)*pps}px" data-kind="title" data-index="${i}"><span>${icon('type')}${safe(t.content)}</span></div>`
   ).join('');

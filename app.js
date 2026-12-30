@@ -151,6 +151,7 @@ function reset() {
   state = project();
   current = 0; selected = -1; kind = 'video'; titleIndex = 0;
   $('name').value = 'Untitled project';
+  $('quality').value = '1080';
   $('scale').value = 0;
   clearHistory();
   tab('media'); tab('canvas');
@@ -166,6 +167,10 @@ $('name').onblur = () => { if (!$('name').value.trim()) $('name').value = 'Untit
 async function loadFiles(files) {
   if (importing) return;
   importing = true;
+  $('export').disabled = true;
+  $('new').disabled = true;
+  $('import').disabled = $('empty').disabled = true;
+  $('import').querySelector('span').textContent = 'Reading files…';
   pause();
   let addedMusic = false;
   try {
@@ -188,6 +193,8 @@ async function loadFiles(files) {
     if (addedMusic) tab('audio');
   } finally {
     importing = false;
+    $('new').disabled = $('import').disabled = $('empty').disabled = false;
+    $('import').querySelector('span').innerHTML = icon('upload') + 'Import media';
     refresh();
   }
 }
@@ -351,13 +358,14 @@ new ResizeObserver(layout).observe($('stage'));
 function refresh() {
   library();
   $('total').textContent = stamp(total());
-  $('export').disabled = !total();
+  $('export').disabled = importing || !total();
+  $('now').disabled = !total();
   picture.hidden = !total();
   $('empty').hidden = !!total();
   for (const id of transport) $(id).disabled = !total();
   layout();
-  tracks();
   controls();
+  tracks();
   sync();
 }
 
@@ -463,13 +471,15 @@ function trackLabel(name, symbol, button = '') {
   return `<div class="row track-label">${icon(symbol)}${name}${button}</div>`;
 }
 function tracks() {
+  updateTiming();
   const duration = total() || 10;
   const width = Math.max(1, viewport.clientWidth - 30) * Math.pow(64, $('scale').value / 100);
   pps = width / duration;
   rail.style.width = width + 'px';
   fillRange($('scale'));
-  $('zoomOut').disabled = $('fit').disabled = !$('scale').valueAsNumber;
-  $('zoomIn').disabled = $('scale').valueAsNumber === 100;
+  $('scale').disabled = !total();
+  $('zoomOut').disabled = $('fit').disabled = !total() || !$('scale').valueAsNumber;
+  $('zoomIn').disabled = !total() || $('scale').valueAsNumber === 100;
   const steps = [.01,.02,.05,.1,.2,.25,.5,1,2,5,10,15,30,60,120,300,600,1200,1800,3600];
   const step = steps.find(n => n * pps >= 69) || Math.ceil(70 / pps);
   const interval = step * pps;
@@ -498,7 +508,8 @@ function tracks() {
     start += T.length(clip);
     return `<div class="block video-block" data-kind="video" data-index="${i}" style="left:${left}px;width:${size}px">
       <div class="frames">${film}</div><span>${icon('film')}${safe(item.file.name)}${clip.speed === 1 ? '' : ' · '+clip.speed+'×'}</span></div>`;
-  }).join('') || '<p>Import or add a video from Media</p>';
+  }).join('') || '<button id="addVideo">+ Add video</button>';
+  if ($('addVideo')) $('addVideo').onclick = () => $('files').click();
   $('headers').innerHTML = '<div class="ruler-space"></div>' + trackLabel('Video','video') + trackLabel('Music','eighth-notes');
   titleLane();
   musicLane();
@@ -508,7 +519,13 @@ function tracks() {
 }
 function musicLane() {
   const m = state.music;
-  $('musicTrack').innerHTML = m ? `<div class="block music-block" data-kind="music" style="left:${m.start*pps}px;width:${Math.max(0,Math.min(T.length(m),total()-m.start)*pps)}px"><canvas id="wave"></canvas><span>${icon('eighth-notes')}${safe(media.get(m.id).file.name)}</span><i data-trim="left"></i><i data-trim="right"></i></div>` : '<button id="addMusic">+ Add music</button>';
+  if (m && m.start >= total()) {
+    $('musicTrack').innerHTML = '<button id="showMusic"></button>';
+    $('showMusic').textContent = total() ? 'Music starts after the video · Edit timing' : media.get(m.id).file.name + ' · Edit music';
+    $('showMusic').onclick = () => { kind = 'music'; tab('audio'); selection(); };
+    return;
+  }
+  $('musicTrack').innerHTML = m ? `<div class="block music-block" data-kind="music" style="left:${m.start*pps}px;width:${Math.min(T.length(m),total()-m.start)*pps}px"><canvas id="wave"></canvas><span>${icon('eighth-notes')}${safe(media.get(m.id).file.name)}</span><i data-trim="left"></i><i data-trim="right"></i></div>` : '<button id="addMusic">+ Add music</button>';
   if ($('addMusic')) $('addMusic').onclick = () => { tab('audio'); $('musicFile').click(); };
 }
 function scaleTimeline(value) {
