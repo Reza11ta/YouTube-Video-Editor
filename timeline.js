@@ -4,7 +4,8 @@ const Timeline = (() => {
   const length = clip => (clip.out - clip.in) / clip.speed;
   const duration = clips => clips.reduce((sum, clip) => sum + length(clip), 0);
   const span = (id, end) => ({ id, in: 0, out: end, speed: 1 });
-  const minPart = 1 / 120;
+  // Allow for floating-point rounding at an exact 120 fps frame boundary.
+  const minPart = 1 / 120 - 1e-8;
 
   function locate(clips, time) {
     let start = 0;

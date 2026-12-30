@@ -308,6 +308,8 @@ function sync() {
     checkSound(el, state.volume);
     const target = Math.min(point.source, point.clip.out - .0001);
     if (Math.abs(el.currentTime - target) > .0001) el.currentTime = Math.max(0,target);
+    // A different file may already be at the requested frame, with no seeked event.
+    if (!el.seeking && !$('filters').hidden && $('filters').dataset.source !== String(point.clip.id)) filterPreviews();
     if (playing && el.paused) el.play().catch(err => {
       if (err.name !== 'AbortError') { pause(); toast('Could not start playback.'); }
     });
@@ -315,6 +317,11 @@ function sync() {
   syncMusic();
   paint();
   position();
+  if (!playing && viewport.scrollWidth > viewport.clientWidth) {
+    const x = rail.getBoundingClientRect().left + current * pps;
+    const box = viewport.getBoundingClientRect();
+    if (x < box.left || x > box.right) viewport.scrollLeft = current * pps - box.width / 2;
+  }
 }
 let raf;
 function tick() {

@@ -52,7 +52,9 @@ function filterPanel() {
 }
 function filterPreviews() {
   if ($('filters').hidden) return;
-  const el = player();
+  const item = media.get(T.locate(state.clips,current)?.clip.id);
+  const el = item?.el;
+  $('filters').dataset.source = item?.id ?? '';
   let src = 'assets/intro.svg';
   if (el && el.readyState >= 2) {
     const tile = document.createElement('canvas');
@@ -61,7 +63,7 @@ function filterPreviews() {
     const w = el.videoWidth*k, h = el.videoHeight*k;
     tile.getContext('2d').drawImage(el,(tile.width-w)/2,(tile.height-h)/2,w,h);
     src = tile.toDataURL('image/jpeg',.9);
-  } else if (el) src = media.get(T.locate(state.clips,current).clip.id).poster;
+  } else if (el) src = item.poster;
   for (const img of $('filters').querySelectorAll('img')) img.src = src;
 }
 
