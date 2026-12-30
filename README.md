@@ -35,11 +35,18 @@ Enter durations in seconds. Zero disables a fade. If the two durations exceed th
 
 | Setting | Choices |
 | --- | --- |
-| File | MP4 with H.264 and AAC, or WebM with VP9 and Opus |
+| File | MP4 with H.264, or WebM with VP9 |
+| Audio | Automatic source copy or mix. The export panel shows the codec and rate. |
 | Resolution | 1080p or 1440p, oriented to match the canvas |
 | Frame rate | 30, 50, 60 or 120 fps |
 
 Codec support depends on Windows, the browser and the hardware. If encoding fails, try a lower frame rate or switch formats. For long recordings, use **Save directly to disk** when available to limit memory use. The editor supports multiple video clips, one background music track and multiple timed text layers.
+
+### Audio and picture quality
+
+- **Original audio** copies compatible audio packets without recompression. This works for a single unedited soundtrack at full volume starting at zero. To use a song by itself, set **Video volume** to zero. MP4 supports direct copy of MP3, AAC, FLAC and Opus in Framecut. WebM supports Opus.
+- **Audio target** applies when mixing, trimming or changing sound. The stereo mix targets the music file's measured average bitrate. Actual rates can vary with the codec and duration. MP4 uses AAC where supported and Opus for other supported rates. A lossless source such as PCM WAV or FLAC uses FLAC for an MP4 mix. WebM mixes use Opus up to 510 kbps. Some players have limited support for MP4 audio beyond AAC.
+- A single untouched clip with matching dimensions, codec and constant frame rate can keep its original video packets. Framecut renders edited video from the source frames at the requested resolution. Zooming and re-encoding can reduce fine detail.
 
 ## Keyboard shortcuts
 
@@ -55,6 +62,6 @@ Codec support depends on Windows, the browser and the hardware. If encoding fail
 
 ## How it works
 
-Framecut uses HTML, CSS and vanilla JavaScript. Preview and export share the same canvas composition. [Mediabunny](https://github.com/Vanilagy/mediabunny) and WebCodecs decode source media and encode each output frame. The audio mixer combines both tracks on a 48 kHz stereo clock.
+Framecut uses HTML, CSS and vanilla JavaScript. Preview and export share the same canvas composition. Mediabunny and WebCodecs process the original media. The mixer adapts to the output sample rate and limits peaks when the combined tracks would clip.
 
-Bundled assets include [Mediabunny](assets/Mediabunny.LICENSE), [Lucide icons](assets/Lucide.LICENSE) and [Inter](assets/Inter.LICENSE).
+Bundled assets include [Mediabunny](https://www.npmjs.com/package/mediabunny/v/1.66.8) and its [FLAC encoder](https://www.npmjs.com/package/@mediabunny/flac-encoder/v/1.66.8) under [MPL 2.0](assets/Mediabunny.LICENSE), [libFLAC](assets/libFLAC.LICENSE), [Lucide icons](assets/Lucide.LICENSE) and [Inter](assets/Inter.LICENSE).
