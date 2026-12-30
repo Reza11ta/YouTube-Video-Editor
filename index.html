@@ -41,10 +41,17 @@
       </nav>
       <div class="scroll">
         <section id="media">
-          <button id="import"><i data-icon="upload"></i><strong>Import media</strong><small>or drop video and audio here</small></button>
+          <button id="import"><span><i data-icon="upload"></i>Import media</span><small>Videos and audio from your computer</small></button>
           <input id="files" type="file" hidden multiple accept="video/*,audio/*,.mkv,.mov,.m4a">
           <div class="row library-title"><h2>Project media</h2><span id="count"></span></div>
           <div id="assets"></div>
+          <div class="quick-keys">
+            <h3>Quick shortcuts</h3>
+            <div class="row keys">Play or pause <kbd>Space</kbd></div>
+            <div class="row keys">Step one frame <kbd>← &nbsp; →</kbd></div>
+            <div class="row keys">Split at playhead <kbd>S</kbd></div>
+            <div class="row keys">Delete selection <kbd>Del</kbd></div>
+          </div>
         </section>
         <section id="audio" hidden></section>
         <section id="text" hidden></section>
@@ -54,7 +61,11 @@
       <div class="row panel-title"><h2>Preview</h2><span id="dimensions"></span></div>
       <div id="stage">
         <canvas id="picture" width="960" height="540" hidden></canvas>
-        <button id="empty" data-icon="video">Import a video to start</button>
+        <button id="empty">
+          <img src="assets/intro.svg" alt="" draggable="false">
+          <strong>Drop a video here</strong>
+          <span>or click to browse files</span>
+        </button>
       </div>
       <div class="transport">
         <div class="row time"><input id="now" aria-label="Playhead time" title="Jump to time (minutes:seconds or seconds)" value="00:00.00" spellcheck="false"><span>/</span><span id="total">00:00.00</span></div>

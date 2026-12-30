@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#6734ca"/><stop offset=".52" stop-color="#c17ff7"/>
+      <stop offset=".86" stop-color="#ffad91"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".3" y2="1">
+      <stop stop-color="#f1dcff"/><stop offset="1" stop-color="#906aef"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".4">
+      <stop stop-color="#6c50cb"/><stop offset="1" stop-color="#332271"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="48" y="26" width="144" height="91" rx="12"/></clipPath>
+  </defs>
+  <g stroke="#ac87ff" stroke-width="1.3">
+    <rect x="43" y="23" width="147" height="88" rx="13" fill="#382563" stroke-opacity=".5" transform="rotate(-13 120 70)"/>
+    <rect x="50" y="23" width="147" height="88" rx="13" fill="#503694" stroke-opacity=".8" transform="rotate(11 120 70)"/>
+    <path d="M15 66h12m-6-6v12m185-47h8m-4-4v8m5 62h11m-5.5-5.5v11" stroke-linecap="round"/>
+  </g>
+  <g clip-path="url(#frame)">
+    <path d="M48 26h144v91H48z" fill="url(#sky)"/>
+    <path d="M62 47h21m-10-5h19m58 14h26" stroke="#ffd3f0" stroke-opacity=".35" stroke-linecap="round"/>
+    <circle cx="157" cy="70" r="13" fill="#ffe3a9"/>
+    <path d="m48 72 21-8 25 21 26-15 19 11 18-7 10 4 25-15v54H48" fill="#9453c0"/>
+    <path d="m48 77 15 4 23-17 18 16 9 2 26 16 24-17 9 3 20-10v43H48" fill="url(#ridge)"/>
+    <path d="m48 87 27 7 23-6 33 16 33-13 28 8v18H48" fill="#281a5b"/>
+  </g>
+  <rect x="48" y="26" width="144" height="91" rx="12" stroke="url(#edge)" stroke-width="1.5"/>
+  <circle cx="120" cy="71" r="22" fill="#28154a" fill-opacity=".66" stroke="#fff" stroke-opacity=".6"/>
+  <path fill="#fff" d="M114 62.6a1.8 1.8 0 0 1 2.7-1.5l14 8.3a1.8 1.8 0 0 1 0 3.2l-14 8.3a1.8 1.8 0 0 1-2.7-1.5z"/>
+</svg>
