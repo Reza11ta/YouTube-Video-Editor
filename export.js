@@ -80,6 +80,7 @@ $('render').onclick = async () => {
     signal.throwIfAborted();
     if (file) await file.close();
     else download(new Blob([target.buffer],{type:config.mp4?'video/mp4':'video/webm'}));
+    unsaved = false;
     progress('Finished',1);
     dialog.close();
     toast(file ? 'Video saved to disk.' : 'Video exported. Check your downloads.');

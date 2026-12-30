@@ -211,20 +211,33 @@ window.ondrop = e => {
   if (!document.querySelector('dialog[open]')) loadFiles([...e.dataTransfer.files]);
 };
 
+// Only the defocused layer needs a low-resolution surface. Reuse it across frames.
+const backdrop = document.createElement('canvas');
+const blurContext = backdrop.getContext('2d', {alpha: false});
 function draw(ctx, source, time) {
   const { width, height } = ctx.canvas;
   const sw = source.videoWidth || source.width, sh = source.videoHeight || source.height;
   const f = state.frame;
-  ctx.fillStyle = f.color;
-  ctx.fillRect(0,0,width,height);
-  if (f.blur) {
-    const scale = Math.max(width/sw, height/sh) * 1.16;
-    ctx.save();
-    ctx.filter = 'blur(' + Math.max(1, Math.round(Math.min(width,height)*.026)) + 'px) brightness(66%)';
-    ctx.drawImage(source,(width-sw*scale)/2,(height-sh*scale)/2,sw*scale,sh*scale);
-    ctx.restore();
+  const [x,y,w,h] = T.placement(f,width,height,sw,sh);
+  if (f.blur && (x>0 || y>0 || x+w<width || y+h<height)) {
+    const k = 192 / Math.min(width,height);
+    const bw = Math.round(width*k), bh = Math.round(height*k);
+    if (backdrop.width !== bw || backdrop.height !== bh) {
+      backdrop.width = bw;
+      backdrop.height = bh;
+    }
+    const scale = Math.max(bw/sw, bh/sh) * 1.16;
+    blurContext.fillStyle = f.color;
+    blurContext.fillRect(0,0,bw,bh);
+    blurContext.filter = 'blur(5px) brightness(66%)';
+    blurContext.drawImage(source,(bw-sw*scale)/2,(bh-sh*scale)/2,sw*scale,sh*scale);
+    blurContext.filter = 'none';
+    ctx.drawImage(backdrop,0,0,width,height);
+  } else {
+    ctx.fillStyle = f.color;
+    ctx.fillRect(0,0,width,height);
   }
-  ctx.drawImage(source, ...T.placement(f,width,height,sw,sh));
+  ctx.drawImage(source,x,y,w,h);
   drawTitles(ctx,time);
 }
 function paint() {
@@ -372,20 +385,28 @@ function refresh() {
 
 // History stores edit decisions, never copies of the source files.
 const past = [], future = [];
+let unsaved = false;
+window.addEventListener('beforeunload', event => {
+  if (!unsaved || !media.size) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 function snapshot() { return structuredClone({ state, current, selected, kind, titleIndex }); }
 function historyButtons() {
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
 }
 function remember() {
+  unsaved = true;
   past.push(snapshot());
   if (past.length > 100) past.shift();
   future.length = 0;
   historyButtons();
 }
-function clearHistory() { past.length = future.length = 0; historyButtons(); }
+function clearHistory() { unsaved = false; past.length = future.length = 0; historyButtons(); }
 function restore(from, to) {
   if (!from.length) return;
+  unsaved = true;
   pause();
   to.push(snapshot());
   ({ state, current, selected, kind, titleIndex } = from.pop());

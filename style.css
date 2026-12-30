@@ -170,7 +170,7 @@ kbd{background:var(--soft);padding:3px 8px;border-radius:4px;font-size:12px}
 
 
 /* Inspector forms */
-.group{display:grid;gap:13px;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.group{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
 .filename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
 .secondary{background:var(--soft);border:1px solid var(--line);font-size:12px}
 .slider{display:grid;grid-template-columns:auto minmax(28px,1fr) 43px;align-items:center;gap:10px;font-size:12px}
