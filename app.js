@@ -142,6 +142,7 @@ $('assets').onclick = event => {
 function reset() {
   pause();
   for (const m of media.values()) {
+    m.input?.dispose();
     URL.revokeObjectURL(m.el.src);
     m.el.removeAttribute('src');
     m.el.load();
@@ -314,10 +315,7 @@ $('monitorMute').onclick = () => {
 $('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('monitor').requestFullscreen();
 document.onfullscreenchange = () => buttonIcon('fullscreen', document.fullscreenElement ? 'minimize' : 'maximize', document.fullscreenElement ? 'Exit full screen' : 'Full screen');
 new ResizeObserver(layout).observe($('stage'));
-function position() { $('now').textContent = stamp(current); }
-function remember() {}
-function clearHistory() {}
-function prepare() {}
+
 function refresh() {
   library();
   $('total').textContent = stamp(total());
@@ -325,6 +323,7 @@ function refresh() {
   $('empty').hidden = !!total();
   for (const id of transport) $(id).disabled = !total();
   layout();
+  tracks();
   sync();
 }
 function start() {
@@ -332,4 +331,192 @@ function start() {
     i ? 'Night Pulse.mp3' : 'Sunset Drive.mp4', {type: i ? 'audio/mpeg' : 'video/mp4'}));
   loadFiles(files, true);
 }
+
+
+// History stores edit decisions, never copies of the source files.
+const past = [], future = [];
+function snapshot() { return structuredClone({ state, current, selected, kind, titleIndex }); }
+function historyButtons() {
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
+}
+function remember() {
+  past.push(snapshot());
+  if (past.length > 100) past.shift();
+  future.length = 0;
+  historyButtons();
+}
+function clearHistory() { past.length = future.length = 0; historyButtons(); }
+function restore(from, to) {
+  if (!from.length) return;
+  pause();
+  to.push(snapshot());
+  ({ state, current, selected, kind, titleIndex } = from.pop());
+  historyButtons();
+  refresh();
+}
+$('undo').onclick = () => restore(past, future);
+$('redo').onclick = () => restore(future, past);
+$('split').onclick = () => {
+  pause();
+  if (!T.canSplit(T.locate(state.clips, current), current)) return;
+  remember();
+  selected = T.split(state.clips, current);
+  kind = 'video';
+  refresh();
+};
+function discard(only) {
+  pause();
+  remember();
+  if (kind === 'music') state.music = null;
+  else if (kind === 'title') state.titles.splice(titleIndex, 1);
+  else {
+    current = T.remove(state.clips, selected, current, only);
+    selected = Math.min(selected, state.clips.length - 1);
+  }
+  kind = 'video';
+  refresh();
+}
+$('keep').onclick = () => discard(true);
+$('delete').onclick = () => discard(false);
+function selection() {
+  $('delete').disabled = kind === 'video' ? selected < 0 : kind === 'music' ? !state.music : !state.titles[titleIndex];
+  $('keep').disabled = kind !== 'video' || state.clips.length < 2;
+  for (const node of $('rail').querySelectorAll('[data-kind]')) {
+    node.classList.toggle('chosen', kind === node.dataset.kind && (kind === 'music' ||
+      Number(node.dataset.index) === (kind === 'video' ? selected : titleIndex)));
+  }
+}
+async function prepare(item) {
+  try {
+    const input = item.input = new MB.Input({formats: MB.ALL_FORMATS, source: new MB.BlobSource(item.file)});
+    if (item.audio) return;
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !await track.canDecode()) return;
+    const sink = new MB.CanvasSink(track, {width: 160, height: 90, fit: 'cover', poolSize: 2});
+    const count = Math.min(48, Math.max(14, Math.ceil(item.duration / 2)));
+    const ts = Array.from({length: count}, (_, i) => (i + .5) * item.duration / count);
+    const frame = document.createElement('canvas');
+    frame.width = 160; frame.height = 90;
+    item.thumbs = [];
+    for await (const sample of sink.canvasesAtTimestamps(ts)) {
+      if (!media.has(item.id)) break;
+      if (sample) frame.getContext('2d').drawImage(sample.canvas, 0, 0);
+      item.thumbs.push(sample ? frame.toDataURL('image/jpeg', .78) : item.poster);
+    }
+    if (media.has(item.id)) tracks();
+  } catch (err) {
+    if (media.has(item.id)) console.warn('Timeline preview unavailable', err);
+  }
+}
+
+const rail = $('rail'), viewport = $('viewport');
+let pps = 1;
+function position() {
+  $('now').textContent = stamp(current);
+  $('head').style.transform = `translateX(${current * pps}px)`;
+  $('split').disabled = !T.canSplit(T.locate(state.clips, current), current);
+  const pos = current * pps - viewport.scrollLeft;
+  if (playing && (pos > viewport.clientWidth - 16 || pos < 0)) viewport.scrollLeft = current * pps;
+}
+function fillRange(el) {
+  el.style.setProperty('--pct', (el.value - el.min) * 100 / (el.max - el.min) + '%');
+}
+function trackLabel(name, symbol, button = '') {
+  return `<div class="row track-label">${icon(symbol)}${name}${button}</div>`;
+}
+function tracks() {
+  const duration = total() || 10;
+  const width = Math.max(1, viewport.clientWidth - 30) * Math.pow(64, $('scale').value / 100);
+  pps = width / duration;
+  rail.style.width = width + 'px';
+  fillRange($('scale'));
+  $('zoomOut').disabled = $('fit').disabled = !$('scale').valueAsNumber;
+  $('zoomIn').disabled = $('scale').valueAsNumber === 100;
+  const steps = [.01,.02,.05,.1,.2,.25,.5,1,2,5,10,15,30,60,120,300,600,1200,1800,3600];
+  const step = steps.find(n => n * pps >= 69) || Math.ceil(70 / pps);
+  const interval = step * pps;
+  let ticks = '';
+  for (let i=0; i*interval < width - 15; i++) {
+    ticks += `<span style="left:${i*interval}px">${stamp(i*step, step < 1)}</span>`;
+  }
+  $('ruler').style.setProperty('--step', interval/5+'px');
+  $('ruler').innerHTML = ticks;
+  let start = 0;
+  $('videoTrack').innerHTML = state.clips.map((clip, i) => {
+    const item = media.get(clip.id), size = T.length(clip)*pps;
+    const count = Math.min(90, Math.max(1, Math.round(size / 94)));
+    let film = '';
+    for (let k=0; k<count; k++) {
+      const time = clip.in + (k + .5) / count * (clip.out - clip.in);
+      const src = item.thumbs?.[Math.floor(time / item.duration * item.thumbs.length)] || item.poster;
+      film += `<img draggable="false" src="${src}" alt="">`;
+    }
+    const left = start * pps;
+    start += T.length(clip);
+    return `<div class="block video-block" data-kind="video" data-index="${i}" style="left:${left}px;width:${size}px">
+      <div class="frames">${film}</div><span>${icon('film')}${safe(item.file.name)}${clip.speed === 1 ? '' : ' · '+clip.speed+'×'}</span></div>`;
+  }).join('') || '<p>Import or add a video from Media</p>';
+  $('headers').innerHTML = '<div class="ruler-space"></div>' + trackLabel('Video','video') + trackLabel('Music','eighth-notes');
+  musicLane();
+  selection();
+  position();
+}
+function musicLane() {
+  const m = state.music;
+  $('musicTrack').innerHTML = m ? `<div class="block music-block" data-kind="music" style="left:${m.start*pps}px;width:${Math.max(0,Math.min(T.length(m),total()-m.start)*pps)}px"><span>${icon('eighth-notes')}${safe(media.get(m.id).file.name)}</span></div>` : '<button id="addMusic">+ Add music</button>';
+  if ($('addMusic')) $('addMusic').onclick = () => tab('audio');
+}
+function scaleTimeline(value) {
+  const before = current * pps - viewport.scrollLeft;
+  $('scale').value = value;
+  tracks();
+  viewport.scrollLeft = current * pps - T.clamp(before, 0, viewport.clientWidth * .8);
+}
+$('scale').oninput = e => scaleTimeline(e.target.valueAsNumber);
+$('zoomOut').onclick = () => scaleTimeline($('scale').valueAsNumber - 12);
+$('zoomIn').onclick = () => scaleTimeline($('scale').valueAsNumber + 12);
+$('fit').onclick = () => scaleTimeline(0);
+new ResizeObserver(tracks).observe(viewport);
+function drag(event, move, finish = () => {}) {
+  const target = event.currentTarget;
+  target.setPointerCapture(event.pointerId);
+  target.onpointermove = move;
+  target.onlostpointercapture = e => {
+    target.onpointermove = target.onlostpointercapture = null;
+    finish(e);
+  };
+}
+rail.onpointerdown = event => {
+  if (!total() || event.button !== 0 || event.target.closest('button')) return;
+  const block = event.target.closest('[data-kind]');
+  if (block) {
+    kind = block.dataset.kind;
+    if (kind === 'video') selected = Number(block.dataset.index);
+    if (kind === 'music') tab('audio');
+    selection();
+  }
+  const scrub = e => seek((e.clientX - rail.getBoundingClientRect().left) / pps);
+  scrub(event);
+  drag(event, scrub);
+};
+$('shortcuts').onclick = () => message('Keyboard shortcuts', [
+  ['Play or pause','Space'],['Step back or forward','←  /  →'],['Jump one second','Shift + ←  /  →'],
+  ['Go to start or end','Home  /  End'],['Split at playhead','S'],['Delete selection','Delete'],
+  ['Undo','Ctrl + Z'],['Redo','Ctrl + Y']
+].map(([key,action]) => `<div class="row keys">${key}<kbd>${action}</kbd></div>`).join(''));
+document.onkeydown = event => {
+  if (event.target.matches('textarea,input:not([type=range]),select') || document.querySelector('dialog[open]')) return;
+  const cmd = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  const action = cmd ? {z: event.shiftKey ? 'redo' : 'undo', y: 'redo'}[key]
+    : {s:'split',delete:'delete',backspace:'delete',' ':'play'}[key];
+  if (action) { event.preventDefault(); $(action).click(); }
+  if (!cmd && total() && ['arrowleft','arrowright','home','end'].includes(key)) {
+    event.preventDefault();
+    const step = event.shiftKey ? 1 : 1/30;
+    seek(key === 'home' ? 0 : key === 'end' ? total() : current + (key === 'arrowleft' ? -step : step));
+    viewport.scrollLeft = current*pps - viewport.clientWidth/2;
+  }
+};
 start();
