@@ -217,7 +217,18 @@ window.ondrop = e => {
 
 function draw(ctx, source, time) {
   const { width, height } = ctx.canvas;
-  ctx.drawImage(source, 0, 0, width, height);
+  const sw = source.videoWidth || source.width, sh = source.videoHeight || source.height;
+  const f = state.frame;
+  ctx.fillStyle = f.color;
+  ctx.fillRect(0,0,width,height);
+  if (f.blur) {
+    const scale = Math.max(width/sw, height/sh) * 1.16;
+    ctx.save();
+    ctx.filter = 'blur(' + Math.max(1, Math.round(Math.min(width,height)*.026)) + 'px) brightness(66%)';
+    ctx.drawImage(source,(width-sw*scale)/2,(height-sh*scale)/2,sw*scale,sh*scale);
+    ctx.restore();
+  }
+  ctx.drawImage(source, ...T.placement(f,width,height,sw,sh));
 }
 function paint() {
   const el = player();
@@ -528,3 +539,4 @@ document.onkeydown = event => {
   }
 };
 start();
+picture.onpointerdown = pan;

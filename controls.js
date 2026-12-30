@@ -3,6 +3,7 @@
 function controls() {
   audioPanel();
   clipPanel();
+  canvasPanel();
 }
 
 // A pointer gesture (or one keyboard edit) is a single undo operation.
@@ -216,4 +217,80 @@ function drawWave() {
     const h = Math.max(1,Math.round(peak*height));
     ctx.fillRect(x,(height-h)/2,2,h);
   }
+}
+
+function canvasPanel() {
+  const f = state.frame;
+  const ratios = ['16:9','9:16','1:1','4:5'];
+  const yt = '<svg viewBox="0 0 28 22"><rect x="1" y="2" width="26" height="18" rx="5" fill="#ff394f"/><path d="M12 7l7 4-7 4" fill="#fff"/></svg>';
+  const shorts = '<svg viewBox="0 0 26 28"><path d="M7 6L16 1a5.6 5.6 0 016 9l-3 2a5.6 5.6 0 010 10l-10 5a5.6 5.6 0 01-5-10l3-1A5.6 5.6 0 017 6" fill="#ff394f"/><path d="M11 10l7 4-7 4" fill="#fff"/></svg>';
+  $('canvas').innerHTML = `
+    <h2>YouTube presets</h2>
+    <div class="pair presets">
+      <button id="long" class="option ${f.ratio==='16:9'?'on':''}" title="YouTube Long Video">${yt}<span>Long video<small>1920 × 1080</small></span></button>
+      <button id="shorts" class="option ${f.ratio==='9:16'?'on':''}" title="YouTube Shorts">${shorts}<span>Shorts<small>1080 × 1920</small></span></button>
+    </div>
+    <h3>Aspect ratio</h3>
+    <div class="ratios">${ratios.map(r => `<button class="option ${r===f.ratio?'on':''}" data-ratio="${r}"><i></i>${r}</button>`).join('')}</div>
+    <div class="group">
+      <div class="row"><h2>Transform</h2><div class="spacer"></div><button id="center" title="Reset transform">${icon('rotate-ccw')}Reset</button></div>
+      ${range('zoom','Zoom',f.zoom,.25,5,.01,'×')}
+      <div class="pair">${number('posX','X %',f.x,-100,100,1)}${number('posY','Y %',f.y,-100,100,1)}</div>
+      <p>Drag the video in Preview to reposition.</p>
+    </div>
+    <div class="group">
+      <h2>Background</h2>
+      <div class="row bg-controls">
+        <button class="option ${f.blur?'':'on'}" id="solid"><i style="background:${f.color}"></i>Solid</button>
+        <button class="option ${f.blur?'on':''}" id="blur"><i></i>Blur</button>
+        <label title="Custom color" class="color-well"><input aria-label="Custom background color" id="background" type="color" value="${f.color}"></label>
+      </div>
+    </div>`;
+  const set = (values) => {
+    remember();
+    Object.assign(f,values);
+    canvasPanel(); layout();
+  };
+  const transform = { x:0, y:0, zoom:1 };
+  $('center').onclick = () => set(transform);
+  $('long').onclick = () => set(T.frame());
+  $('shorts').onclick = () => set({...T.frame('9:16',1.5),blur:true});
+  document.querySelectorAll('[data-ratio]').forEach(b => b.onclick = () => set({...transform,ratio:b.dataset.ratio}));
+  slider('zoom','×',v => { f.zoom=v; paint(); });
+  numeric('posX',v => f.x=v);
+  numeric('posY',v => f.y=v);
+  $('solid').onclick = () => set({blur:false});
+  $('blur').onclick = () => set({blur:true});
+  colorInput('background', value => {
+    f.color = value; f.blur = false;
+    $('solid').classList.add('on');
+    $('solid').firstElementChild.style.background = value;
+    $('blur').classList.remove('on');
+  });
+}
+function colorInput(id,apply) {
+  let editing = false;
+  $(id).oninput = e => {
+    if (!editing) remember();
+    editing = true;
+    apply(e.target.value);
+    paint();
+  };
+  $(id).onchange = () => editing = false;
+}
+function pan(event) {
+  if (event.button !== 0 || !total()) return;
+  const target = state.frame;
+  const {x,y} = target, box = picture.getBoundingClientRect();
+  let moving = false;
+  drag(event, e => {
+    const dx = e.clientX - event.clientX, dy = e.clientY - event.clientY;
+    if (!moving && Math.abs(dx)+Math.abs(dy) < 3) return;
+    if (!moving) { pause(); remember(); moving = true; tab('canvas'); }
+    target.x = T.clamp(Math.round(x+100*dx/box.width),-100,100);
+    target.y = T.clamp(Math.round(y+100*dy/box.height),-100,100);
+    $('posX').value = target.x;
+    $('posY').value = target.y;
+    paint();
+  }, () => { if (!moving) togglePlay(); });
 }
