@@ -1,0 +1,18 @@
+# Keep personal renders and source media out of the public project.
+/exports/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.m4a
+*.wav
+*.flac
+*.avi
+*.m4v
+*.ogg
+*.opus
+*.aac
+node_modules/
+Thumbs.db
+

@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="style.css">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark' } catch {}</script>
   <script defer src="assets/icons.js"></script>
-  <script defer src="assets/demo.js"></script>
   <script defer src="assets/mediabunny.min.js"></script>
   <script defer src="timeline.js"></script>
   <script defer src="controls.js"></script>
@@ -24,7 +23,6 @@
     </div>
     <i class="divider"></i>
     <label class="project"><input id="name" aria-label="Project name" maxlength="64" value="Untitled project" spellcheck="false"><i data-icon="pencil"></i></label>
-    <span id="demoBadge" hidden>Demo</span>
     <div class="spacer"></div>
     <button id="new" title="New project" data-icon="file-plus">New project</button>
     <i class="divider"></i>
@@ -47,7 +45,6 @@
           <input id="files" type="file" hidden multiple accept="video/*,audio/*,.mkv,.mov,.m4a">
           <div class="row library-title"><h2>Project media</h2><span id="count"></span></div>
           <div id="assets"></div>
-          <p id="demoNote" hidden>Your first video replaces this demo.</p>
         </section>
         <section id="audio" hidden></section>
         <section id="text" hidden></section>

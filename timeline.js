@@ -67,4 +67,3 @@ const Timeline = (() => {
 
   return { clamp, length, duration, span, locate, canSplit, split, remove, musicTime, resolution, frame, placement };
 })();
-if (typeof module !== 'undefined') module.exports = Timeline;

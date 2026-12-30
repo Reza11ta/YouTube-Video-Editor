@@ -64,7 +64,7 @@ function project() {
 }
 const media = new Map();
 let state = project(), current = 0, selected = -1, kind = 'video', titleIndex = 0;
-let playing = false, muted = false, sample = true, importing = false, serial = 0;
+let playing = false, muted = false, importing = false, serial = 0;
 const total = () => T.duration(state.clips);
 const player = () => media.get(T.locate(state.clips, current)?.clip.id)?.el;
 const picture = $('picture'), context = picture.getContext('2d', {alpha: false});
@@ -103,7 +103,6 @@ async function read(file) {
 }
 function library() {
   $('count').textContent = media.size;
-  $('demoBadge').hidden = $('demoNote').hidden = !sample;
   $('assets').innerHTML = Array.from(media.values(), m => `
     <article class="asset" data-id="${m.id}">
       ${m.audio ? '' : `<button class="thumb" title="Find clip in timeline"><img alt="" src="${m.poster}"><small>${stamp(m.duration, false)}</small></button>`}
@@ -151,7 +150,6 @@ function reset() {
   media.clear();
   state = project();
   current = 0; selected = -1; kind = 'video'; titleIndex = 0;
-  sample = false;
   $('name').value = 'Untitled project';
   $('scale').value = 0;
   clearHistory();
@@ -160,12 +158,12 @@ function reset() {
 $('new').onclick = async () => {
   if (importing) return;
   pause();
-  if (media.size && (!sample || [...media.values()].some(item=>item.custom)) && !await message('Start a new project?', 'This clears the current edits and media library. Your original files stay on disk.', 'New project')) return;
+  if (media.size && !await message('Start a new project?', 'This clears the current edits and media library. Your original files stay on disk.', 'New project')) return;
   reset(); refresh();
 };
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('name').onblur = () => { if (!$('name').value.trim()) $('name').value = 'Untitled project'; };
-async function loadFiles(files, isDemo = false) {
+async function loadFiles(files) {
   if (importing) return;
   importing = true;
   pause();
@@ -174,20 +172,11 @@ async function loadFiles(files, isDemo = false) {
     for (const file of files) {
       try {
         const m = await read(file);
-        if (sample && !isDemo && !m.audio) {
-          media.delete(m.id);
-          const keep = [...media.values()].filter(entry=>entry.custom);
-          for (const entry of keep) media.delete(entry.id);
-          const mix = state.music;
-          reset();
-          for (const entry of keep) media.set(entry.id,entry);
-          if (mix && media.has(mix.id)) state.music = mix;
-          media.set(m.id, m);
+        if (!m.audio && !state.clips.length && $('name').value === 'Untitled project') {
+          $('name').value = file.name.replace(/\.[^.]+$/, '');
         }
-        if (!m.audio && !state.clips.length) $('name').value = file.name.replace(/\.[^.]+$/, '');
-        m.custom = !isDemo;
         if (!m.audio || !addedMusic) {
-          if (!isDemo) remember();
+          remember();
           attach(m);
         }
         if (m.audio) addedMusic = true;
@@ -196,10 +185,7 @@ async function loadFiles(files, isDemo = false) {
         toast(file.name + ' · ' + err.message);
       }
     }
-    if (isDemo && state.clips.length) {
-      $('name').value = 'Sunset Drive';
-      current = 2.25; kind = 'video'; selected = 0;
-    } else if (addedMusic) tab('audio');
+    if (addedMusic) tab('audio');
   } finally {
     importing = false;
     refresh();
@@ -373,11 +359,6 @@ function refresh() {
   tracks();
   controls();
   sync();
-}
-function start() {
-  const files = demo.map((data,i) => new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))],
-    i ? 'Night Pulse.mp3' : 'Sunset Drive.mp4', {type: i ? 'audio/mpeg' : 'video/mp4'}));
-  loadFiles(files, true);
 }
 
 
@@ -590,5 +571,5 @@ document.onkeydown = event => {
     viewport.scrollLeft = current*pps - viewport.clientWidth/2;
   }
 };
-start();
+refresh();
 picture.onpointerdown = pan;
