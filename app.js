@@ -333,6 +333,7 @@ new ResizeObserver(layout).observe($('stage'));
 function refresh() {
   library();
   $('total').textContent = stamp(total());
+  $('export').disabled = !total();
   picture.hidden = !total();
   $('empty').hidden = !!total();
   for (const id of transport) $(id).disabled = !total();

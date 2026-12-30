@@ -12,6 +12,7 @@
   <script defer src="timeline.js"></script>
   <script defer src="controls.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="export.js"></script>
 </head>
 <body>
   <header>
@@ -110,6 +111,23 @@
   </section>
   <div id="drop" hidden><i data-icon="upload"></i> Drop files to import</div>
   <div id="toast" role="status" hidden></div>
+  <dialog id="exportDialog">
+    <div class="row"><h1>Export video</h1><div class="spacer"></div><button id="closeExport" title="Close" data-icon="x"></button></div>
+    <div class="row export-card"><canvas id="cover" width="144" height="81"></canvas><div><h3 id="exportName"></h3><small id="summary"></small></div></div>
+    <fieldset id="settings">
+      <label>Resolution<select id="quality"><option value="1080">1080p · Full HD</option><option value="1440">1440p · QHD</option></select></label>
+      <label>Frame rate<select id="fps"><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></label>
+      <label>Format<select id="format"><option value="mp4">MP4 · H.264</option><option value="webm">WebM · VP9</option></select></label>
+      <label id="directOption"><input id="direct" type="checkbox"> Save directly to disk for large projects</label>
+    </fieldset>
+    <div id="progressBox" hidden>
+      <div class="row"><span id="status"></span><div class="spacer"></div><b id="percent"></b></div>
+      <progress id="progress" max="1" value="0"></progress>
+    </div>
+    <p id="exportError" hidden></p>
+    <button id="render" class="primary wide" data-icon="download">Export video</button>
+    <button id="cancelExport" class="secondary wide" hidden>Cancel export</button>
+  </dialog>
   <dialog id="message">
     <form method="dialog"><h1></h1><div class="content"></div><div class="row end"><button value="cancel">Cancel</button><button class="primary" value="ok">OK</button></div></form>
   </dialog>
