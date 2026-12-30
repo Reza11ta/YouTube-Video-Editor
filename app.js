@@ -70,7 +70,7 @@ let playing = false, muted = false, importing = false, serial = 0;
 const total = () => T.duration(state.clips);
 const player = () => media.get(T.locate(state.clips, current)?.clip.id)?.el;
 const picture = $('picture'), context = picture.getContext('2d', {alpha: false});
-const transport = ['play', 'back', 'forward', 'monitorMute', 'fullscreen'];
+const transport = document.querySelectorAll('.transport button');
 
 async function read(file) {
   const audio = file.type.startsWith('audio/') || /\.(mp3|wav|aac|m4a|flac|ogg|opus)$/i.test(file.name);
@@ -365,12 +365,16 @@ function togglePlay() {
   sync();
   raf = requestAnimationFrame(tick);
 }
-function seek(time) {
-  if (playing || solo) pause();
-  current = T.clamp(time, 0, total());
+function seek(time, keepPlaying = false) {
+  const end = total();
+  if (solo || (playing && (!keepPlaying || time >= end))) pause();
+  current = T.clamp(time, 0, end);
   sync();
 }
 $('play').onclick = togglePlay;
+for (const button of document.querySelectorAll('[data-jump]')) {
+  button.onclick = () => seek(current + Number(button.dataset.jump), true);
+}
 function stepTime(direction) {
   const point = T.locate(state.clips, current + (direction < 0 ? -1e-6 : 0));
   if (!point) return 0;
@@ -411,7 +415,7 @@ function refresh() {
   $('now').disabled = !total();
   picture.hidden = !total();
   $('empty').hidden = !!total();
-  for (const id of transport) $(id).disabled = !total();
+  for (const button of transport) button.disabled = !total();
   layout();
   controls();
   tracks();

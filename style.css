@@ -99,7 +99,10 @@ main{display:grid;grid-template-columns:clamp(255px,21.4vw,360px) minmax(0,1fr) 
 #now{width:8.4ch;background:transparent;border:none;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;padding:0;cursor:text;border-radius:3px}
 #now:hover{text-decoration:underline;text-underline-offset:3px}
 #now:focus{background:var(--soft);text-decoration:none}
-.playback{gap:9px}
+.playback{gap:5px}
+.playback [data-jump]{position:relative;width:33px;font-size:10px;font-weight:700;line-height:1;letter-spacing:-.05em}
+.playback [data-jump] .icon{position:absolute;width:26px;height:26px;stroke-width:1.6}
+.playback [data-jump]:not([data-jump^="-"]) .icon{transform:scaleX(-1)}
 #play{background:var(--ink);color:var(--panel);min-height:37px;width:37px;border-radius:50%;padding:0}
 #play:hover{background:var(--accent);color:var(--on)}
 #play .icon{fill:currentColor;width:17px;height:17px}

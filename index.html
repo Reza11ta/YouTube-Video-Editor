@@ -70,9 +70,13 @@
       <div class="transport">
         <div class="row time"><input id="now" aria-label="Playhead time" title="Jump to time (minutes:seconds or seconds)" value="00:00.00" spellcheck="false"><span>/</span><span id="total">00:00.00</span></div>
         <div class="row playback">
+          <button data-jump="-10" title="Back 10 seconds" data-icon="rotate-ccw">10</button>
+          <button data-jump="-5" title="Back 5 seconds" data-icon="rotate-ccw">5</button>
           <button id="back" title="Step back (Left arrow)" data-icon="step-back"></button>
           <button id="play" title="Play (Space)" data-icon="play"></button>
           <button id="forward" title="Step forward (Right arrow)" data-icon="step-forward"></button>
+          <button data-jump="5" title="Forward 5 seconds" data-icon="rotate-ccw">5</button>
+          <button data-jump="10" title="Forward 10 seconds" data-icon="rotate-ccw">10</button>
         </div>
         <div class="row end">
           <button id="monitorMute" title="Mute preview" data-icon="volume-2"></button>
