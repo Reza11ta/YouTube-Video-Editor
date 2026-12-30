@@ -181,6 +181,9 @@ h2+p{margin-top:5px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .field{white-space:nowrap;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .field input,select,textarea{width:100%;min-width:0;background:var(--soft);border:1px solid var(--line);padding:7px 8px;border-radius:7px;color:var(--ink);font-size:12px}
+#fadeScope{width:auto;padding:4px 6px;font-size:11px}
+.fade-fields input{padding-inline:6px}
+.fade-fields .field{gap:5px}
 .song{background:var(--soft);border-radius:7px;padding:3px 0;font-size:12px}
 .song button{padding:0}
 .song button .icon,#chooseMusic .icon{width:15px}

@@ -62,7 +62,7 @@ function message(title, html, confirm) {
 
 function project() {
   return { clips: [], titles: [], music: null, volume: 1, frame: T.frame(),
-    filter: 'Original', intensity: 100 };
+    filter: 'Original', intensity: 100, fadeIn: 0, fadeOut: 0 };
 }
 const media = new Map();
 let state = project(), current = 0, selected = -1, kind = 'video', titleIndex = 0;
@@ -156,6 +156,7 @@ function reset() {
   current = 0; selected = -1; kind = 'video'; titleIndex = 0;
   $('name').value = 'Untitled project';
   $('quality').value = '1080';
+  fadeScope = 'video';
   $('scale').value = 0;
   clearHistory();
   tab('media'); tab('canvas');
@@ -251,6 +252,15 @@ function draw(ctx, source, time) {
   ctx.drawImage(source,x,y,w,h);
   if (effect !== 'none') ctx.filter = 'none';
   drawTitles(ctx,time);
+  const point = T.locate(state.clips,time);
+  let opacity = state.fadeIn || state.fadeOut ? T.fade(state,time,total()) : 1;
+  if (point.clip.fadeIn || point.clip.fadeOut) {
+    opacity = Math.min(opacity,T.fade(point.clip,time-point.start,T.length(point.clip)));
+  }
+  if (opacity < 1) {
+    ctx.fillStyle = 'rgba(0,0,0,'+(1-opacity)+')';
+    ctx.fillRect(0,0,width,height);
+  }
 }
 function paint() {
   const el = player();

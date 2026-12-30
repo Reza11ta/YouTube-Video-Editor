@@ -129,6 +129,17 @@ function numeric(id, apply) {
     tracks(); sync();
   };
 }
+function fadeFields(id, track) {
+  return `<div class="pair fade-fields">
+    ${number(id+'FadeIn','Fade in',track.fadeIn || 0,0,99999,.1)}
+    ${number(id+'FadeOut','Fade out',track.fadeOut || 0,0,99999,.1)}
+  </div>`;
+}
+function bindFades(id, track) {
+  numeric(id+'FadeIn', n => track.fadeIn = n);
+  numeric(id+'FadeOut', n => track.fadeOut = n);
+}
+let fadeScope = 'video';
 function clipPanel() {
   const clip = state.clips[selected];
   if (!clip) {
@@ -144,11 +155,27 @@ function clipPanel() {
       <div class="pair">${number('clipIn','In',clip.in,0,clip.out-.01)}${number('clipOut','Out',clip.out,clip.in+.01,item.duration)}</div>
     </div>
     <div class="group">
+      <div class="row"><h3>Fade · seconds</h3><div class="spacer"></div>
+        <select id="fadeScope" aria-label="Video fade scope">
+          <option value="video">Full video</option><option value="clip">This clip</option>
+        </select>
+      </div>
+      <div id="videoFades"></div>
+    </div>
+    <div class="group">
       ${range('videoSpeed','Clip speed',clip.speed,.25,4,.05,'×')}
       <button id="allSpeed" class="secondary">Apply speed to all clips</button>
     </div>
     <div class="group">${range('clipVolume','Video volume',Math.round(state.volume*100),0,100,1,'%')}<p>Volume applies to all video clips.</p></div>`;
   const toClip = () => current = T.duration(state.clips.slice(0,selected));
+  const showFades = () => {
+    const target = fadeScope === 'video' ? state : clip;
+    $('videoFades').innerHTML = fadeFields('video',target);
+    bindFades('video',target);
+  };
+  $('fadeScope').value = fadeScope;
+  $('fadeScope').onchange = e => { fadeScope = e.target.value; showFades(); };
+  showFades();
   numeric('clipIn', n => { clip.in = n; toClip(); });
   numeric('clipOut', n => { clip.out = n; toClip(); });
   slider('videoSpeed','×', value => {

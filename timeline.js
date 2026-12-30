@@ -27,7 +27,8 @@ const Timeline = (() => {
     const point = locate(clips, time);
     if (!canSplit(point, time)) return -1;
     const { index, clip, source } = point;
-    clips.splice(index, 1, { ...clip, out: source }, { ...clip, in: source });
+    // A split creates an internal cut, not another pair of fades.
+    clips.splice(index, 1, { ...clip, out: source, fadeOut: 0 }, { ...clip, in: source, fadeIn: 0 });
     return index + 1;
   }
 
@@ -45,6 +46,16 @@ const Timeline = (() => {
   function musicTime(music, time) {
     if (!music || time < music.start || time >= music.start + length(music)) return null;
     return music.in + (time - music.start) * music.speed;
+  }
+
+  // Work in playback seconds. Scale overlapping ramps to meet at full strength.
+  function fade(track, elapsed, duration) {
+    const a = track.fadeIn || 0, b = track.fadeOut || 0;
+    if (duration <= 0) return 0;
+    const scale = Math.max(1, (a+b)/duration);
+    if (a && elapsed*scale < a) return Math.max(0,elapsed*scale/a);
+    if (b && (duration-elapsed)*scale < b) return Math.max(0,(duration-elapsed)*scale/b);
+    return 1;
   }
 
   const sizes = {
@@ -65,5 +76,5 @@ const Timeline = (() => {
     return [(width - w) / 2 + width * frame.x / 100, (height - h) / 2 + height * frame.y / 100, w, h];
   }
 
-  return { clamp, length, duration, span, locate, canSplit, split, remove, musicTime, resolution, frame, placement };
+  return { clamp, length, duration, span, locate, canSplit, split, remove, musicTime, fade, resolution, frame, placement };
 })();
