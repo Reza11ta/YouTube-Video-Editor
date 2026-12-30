@@ -229,6 +229,7 @@ function draw(ctx, source, time) {
     ctx.restore();
   }
   ctx.drawImage(source, ...T.placement(f,width,height,sw,sh));
+  drawTitles(ctx,time);
 }
 function paint() {
   const el = player();
@@ -389,6 +390,7 @@ function discard(only) {
     selected = Math.min(selected, state.clips.length - 1);
   }
   kind = 'video';
+  titleIndex = Math.max(0, Math.min(titleIndex, state.titles.length - 1));
   refresh();
 }
 $('keep').onclick = () => discard(true);
@@ -472,6 +474,7 @@ function tracks() {
       <div class="frames">${film}</div><span>${icon('film')}${safe(item.file.name)}${clip.speed === 1 ? '' : ' · '+clip.speed+'×'}</span></div>`;
   }).join('') || '<p>Import or add a video from Media</p>';
   $('headers').innerHTML = '<div class="ruler-space"></div>' + trackLabel('Video','video') + trackLabel('Music','eighth-notes');
+  titleLane();
   musicLane();
   drawWave();
   selection();
@@ -511,6 +514,10 @@ rail.onpointerdown = event => {
     if (kind === 'music') {
       tab('audio');
       return editMusic(event);
+    }
+    if (kind === 'title') {
+      titleIndex = Number(block.dataset.index);
+      tab('text'); textPanel();
     }
     if (kind === 'video') clipPanel();
     selection();

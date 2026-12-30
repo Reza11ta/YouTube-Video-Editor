@@ -4,6 +4,7 @@ function controls() {
   audioPanel();
   clipPanel();
   canvasPanel();
+  textPanel();
 }
 
 // A pointer gesture (or one keyboard edit) is a single undo operation.
@@ -280,17 +281,124 @@ function colorInput(id,apply) {
 }
 function pan(event) {
   if (event.button !== 0 || !total()) return;
-  const target = state.frame;
+  const hit = titleAt(event);
+  const target = hit < 0 ? state.frame : state.titles[hit];
+  if (hit >= 0) {
+    pause();
+    kind = 'title'; titleIndex = hit;
+    textPanel(); tab('text'); selection();
+  }
   const {x,y} = target, box = picture.getBoundingClientRect();
   let moving = false;
   drag(event, e => {
     const dx = e.clientX - event.clientX, dy = e.clientY - event.clientY;
     if (!moving && Math.abs(dx)+Math.abs(dy) < 3) return;
-    if (!moving) { pause(); remember(); moving = true; tab('canvas'); }
+    if (!moving) { pause(); remember(); moving = true; if (hit < 0) tab('canvas'); }
+    if (hit >= 0) {
+      target.x = T.clamp(Math.round(x+100*dx/box.width),0,100);
+      target.y = T.clamp(Math.round(y+100*dy/box.height),0,100);
+      $('textX').value = target.x;
+      $('textY').value = target.y;
+      paint();
+      return;
+    }
     target.x = T.clamp(Math.round(x+100*dx/box.width),-100,100);
     target.y = T.clamp(Math.round(y+100*dy/box.height),-100,100);
     $('posX').value = target.x;
     $('posY').value = target.y;
     paint();
-  }, () => { if (!moving) togglePlay(); });
+  }, () => { if (!moving && hit < 0) togglePlay(); });
 }
+
+function textPanel() {
+  const title = state.titles[titleIndex];
+  $('text').innerHTML = `
+    <button class="secondary wide" id="addText" ${total()?'':'disabled'}>${icon('plus')} Add text</button>
+    ${title ? `<div class="group">
+      <div class="row">
+        <select id="titleList" aria-label="Text layer">${state.titles.map((t,i)=>`<option value="${i}" ${i===titleIndex?'selected':''}>${i+1}. ${safe(t.content)}</option>`).join('')}</select>
+        <button id="removeText" title="Delete text">${icon('trash')}</button>
+      </div>
+      <textarea id="words" maxlength="500" aria-label="Text content" rows="3" placeholder="Enter text">${safe(title.content)}</textarea>
+      <div class="row">${range('font','Size',title.size,18,180,1,' px')}<label class="color-well"><input type="color" aria-label="Text color" id="textColor" value="${title.color}"></label></div>
+      <h3>Position</h3>
+      <div class="pair">${number('textX','X %',title.x,0,100,1)}${number('textY','Y %',title.y,0,100,1)}</div>
+      <h3>On timeline · seconds</h3>
+      <div class="pair">${number('textStart','From',title.start,0,Math.min(total(),title.end)-.01)}${number('textEnd','To',title.end,title.start+.01,total())}</div>
+      <p>Drag the text in Preview to move it.</p>
+    </div>` : `<p class="empty-text">${total()?'Add a title or caption at the playhead.':'Import a video before adding text.'}</p>`}`;
+  $('addText').onclick = () => {
+    pause();
+    remember();
+    if (current >= total()-.01) current = Math.max(0,total()-3);
+    titleIndex = state.titles.push({content:'Your text',start:current,end:Math.min(total(),current+3),
+      size:74,color:'#ffffff',x:50,y:78}) - 1;
+    kind = 'title'; refresh();
+    $('words').select();
+  };
+  if (!title) return;
+  $('removeText').onclick = () => { kind = 'title'; discard(false); };
+  $('titleList').onchange = e => {
+    titleIndex = +e.target.value; kind = 'title';
+    seek(state.titles[titleIndex].start); selection(); textPanel();
+  };
+  let editing = false;
+  $('words').oninput = e => {
+    if (!editing) { remember(); editing = true; }
+    title.content = e.target.value;
+    $('titleList').selectedOptions[0].textContent = (titleIndex+1)+'. '+title.content;
+    titleLane(); selection(); paint();
+  };
+  $('words').onblur = () => editing = false;
+  slider('font',' px', value => { title.size=value; paint(); });
+  colorInput('textColor', value => title.color=value);
+  numeric('textX', value => title.x=value);
+  numeric('textY', value => title.y=value);
+  numeric('textStart',value => { title.start=value; current=value; });
+  numeric('textEnd',value => title.end=value);
+}
+function titleLane() {
+  const hasText = state.titles.length > 0;
+  $('tracks').classList.toggle('has-text',hasText);
+  $('titlesTrack').hidden = !hasText;
+  if (hasText && $('headers').children.length === 3) $('headers').insertAdjacentHTML('beforeend',trackLabel('Text','type'));
+  $('titlesTrack').innerHTML = state.titles.map((t,i) =>
+    `<div class="block title-block" style="left:${t.start*pps}px;width:${(t.end-t.start)*pps}px" data-kind="title" data-index="${i}"><span>${icon('type')}${safe(t.content)}</span></div>`
+  ).join('');
+}
+let hitboxes = [];
+function drawTitles(ctx,time) {
+  const {width,height} = ctx.canvas, boxes = [];
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  state.titles.forEach((t,index) => {
+    if (time<t.start || time>=t.end || !t.content) return;
+    const x = width*t.x/100, y = height*t.y/100;
+    const size = t.size*Math.min(width,height)/1080;
+    ctx.font = `700 ${size}px Inter, "Segoe UI", sans-serif`;
+    ctx.fillStyle = t.color;
+    ctx.strokeStyle = '#0b0b11b0';
+    ctx.lineWidth = size*.085;
+    const lines = t.content.split('\n');
+    let halfWidth = 0;
+    lines.forEach((line,i) => {
+      const top = y + (i-(lines.length-1)/2)*size*1.18;
+      const w = Math.min(.96*width, ctx.measureText(line).width);
+      halfWidth = Math.max(halfWidth,w/2);
+      ctx.strokeText(line,x,top,.96*width);
+      ctx.fillText(line,x,top,.96*width);
+    });
+    boxes.unshift({index,x,y,halfWidth,halfHeight:size*.59*lines.length});
+  });
+  ctx.restore();
+  if (ctx === context) hitboxes = boxes;
+}
+function titleAt(e) {
+  const b = picture.getBoundingClientRect();
+  const x = (e.clientX-b.left)*picture.width/b.width;
+  const y = (e.clientY-b.top)*picture.height/b.height;
+  return hitboxes.find(box=>Math.abs(x-box.x)<=box.halfWidth && Math.abs(y-box.y)<=box.halfHeight)?.index ?? -1;
+}
+
