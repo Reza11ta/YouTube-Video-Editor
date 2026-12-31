@@ -228,7 +228,8 @@ async function* audioPackets(track, clip, sampleRate) {
       if (rate !== b.sampleRate) {
         rate = b.sampleRate;
         const step = rate * clip.speed / sampleRate;
-        kernel = step === 1 ? null : sampleKernel(step);
+        // Even a normal-speed frame can have a fractional sample offset in a ramp.
+        kernel = clip.ramp ? sampleKernel(1) : step === 1 ? null : sampleKernel(step);
       }
       const channel = index => {
         const data = b.getChannelData(index);
@@ -256,15 +257,18 @@ async function* audioPackets(track, clip, sampleRate) {
 function audioReader(track, clip, start, volume, sampleRate, fadeDuration = 0) {
   if (!track || !volume) return null;
   const iterator = audioPackets(track,clip,sampleRate);
+  const clock = T.timing(clip);
   let packet, finished = false;
-  const first = Math.round(start*sampleRate), last = Math.round((start+T.length(clip))*sampleRate);
+  let fastKernel, lastStep;
+  const first = Math.round(start*sampleRate), last = Math.round((start+clock.duration)*sampleRate);
   return {
     close: () => iterator.return(),
     async mix(dest, offset) {
       const left = dest.getChannelData(0), right = dest.getChannelData(1);
       const limit = Math.min(offset+dest.length,last);
       for (let n=Math.max(offset,first); n<limit; n++) {
-        const time = clip.in + (n/sampleRate-start)*clip.speed;
+        const elapsed = n/sampleRate-start;
+        const time = clock.sourceAt(elapsed);
         while (!finished && (!packet || time >= packet.timestamp+packet.duration-1e-9)) {
           const next = await iterator.next();
           if (next.done) { finished=true; break; }
@@ -277,7 +281,20 @@ function audioReader(track, clip, start, volume, sampleRate, fadeDuration = 0) {
         let a = 0, b = 0;
         if (kernel) {
           const i = Math.floor(pos);
-          const weights = kernel[Math.round((pos-i)*phases)];
+          let bank = kernel;
+          if (clip.ramp) {
+            // Follow changing anti-alias cutoff in small steps, keeping one bank.
+            const step = clock.speedAt(elapsed)*packet.buffer.sampleRate/sampleRate;
+            if (step > 1) {
+              const upper = Math.ceil(step*32)/32;
+              if (upper !== lastStep) {
+                fastKernel = sampleKernel(upper);
+                lastStep = upper;
+              }
+              bank = fastKernel;
+            }
+          }
+          const weights = bank[Math.round((pos-i)*phases)];
           for (let k=0; k<taps; k++) {
             a += l[i+1+k]*weights[k];
             b += r[i+1+k]*weights[k];
@@ -382,7 +399,8 @@ async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
       signal.throwIfAborted();
       const source = tracks.get(clip.id);
       const first = await source.video.getFirstTimestamp();
-      const end = start + T.length(clip);
+      const clock = T.timing(clip);
+      const end = start + clock.duration;
       const endFrame = Math.ceil(end*fps-1e-7);
       const endSample = audio ? Math.round(end*sampleRate) : 0;
       const original = copied ? null : audioReader(source.audio,clip,start,clip.volume,sampleRate);
@@ -393,7 +411,7 @@ async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
       }
       function* timestamps() {
         for (let i=frame; i<endFrame; i++) {
-          yield Math.max(first,clip.in+(i/fps-start)*clip.speed);
+          yield Math.max(first,clock.sourceAt(i/fps-start));
         }
       }
       try {

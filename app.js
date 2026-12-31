@@ -313,7 +313,7 @@ function sync() {
     if (item.el !== el && item.id !== state.music?.id) item.el.pause();
   }
   if (el) {
-    el.playbackRate = point.clip.speed;
+    el.playbackRate = T.timing(point.clip).speedAt(current-point.start);
     checkSound(el, point.clip.volume);
     const target = Math.min(point.source, point.clip.out - .0001);
     if (Math.abs(el.currentTime - target) > .0001) el.currentTime = Math.max(0,target);
@@ -356,12 +356,14 @@ function tick() {
       sync();
     } else {
       checkSound(el, clip.volume);
-      current = T.clamp(start + (source - clip.in) / clip.speed, start, end);
+      const clock = T.timing(clip);
+      current = T.clamp(start + clock.elapsedAt(source), start, end);
+      const speed = clock.speedAt(current-start);
       // Buffered audio can briefly lag a rate change. Ease the picture back into
       // sync instead of interrupting the music with a seek.
       const drift = syncMusic(true);
-      const tolerance = el.playbackRate === clip.speed ? .08 : .035;
-      const rate = Math.abs(drift) > tolerance ? clip.speed * (1 + .02 * Math.sign(drift)) : clip.speed;
+      const tolerance = el.playbackRate === speed ? .08 : .035;
+      const rate = Math.abs(drift) > tolerance ? speed * (1 + .02 * Math.sign(drift)) : speed;
       if (el.playbackRate !== rate) el.playbackRate = rate;
       paint(); position();
     }
@@ -400,7 +402,10 @@ function stepTime(direction) {
   const point = T.locate(state.clips, current + (direction < 0 ? -1e-6 : 0));
   if (!point) return 0;
   const fps = media.get(point.clip.id).fps || 30;
-  return 1/(fps*point.clip.speed);
+  const clock = T.timing(point.clip);
+  const source = clock.sourceAt(current-point.start);
+  const target = T.clamp(source+direction/fps,point.clip.in,point.clip.out);
+  return Math.abs(point.start+clock.elapsedAt(target)-current);
 }
 $('back').onclick = () => seek(current - stepTime(-1));
 $('forward').onclick = () => seek(current + stepTime(1));
@@ -555,7 +560,7 @@ function trackLabel(name, symbol, button = '') {
 function clipLabel(clip) {
   const volume = clip.volume === 1 ? icon('film') :
     icon(clip.volume ? 'volume-2' : 'volume-x') + round(clip.volume*100) + '% · ';
-  const speed = clip.speed === 1 ? '' : clip.speed + '× · ';
+  const speed = (clip.ramp ? 'Ramp · ' : '') + (clip.speed === 1 ? '' : clip.speed + '× · ');
   const motion = clip.motion ? icon({in:'zoom-in',out:'zoom-out',left:'move-horizontal',right:'move-horizontal'}[clip.motion.type]) : '';
   return volume + motion + speed + safe(media.get(clip.id).file.name);
 }
@@ -580,11 +585,11 @@ function tracks() {
   $('ruler').innerHTML = ticks;
   let start = 0;
   $('videoTrack').innerHTML = state.clips.map((clip, i) => {
-    const item = media.get(clip.id), size = T.length(clip)*pps;
+    const item = media.get(clip.id), clock = T.timing(clip), size = clock.duration*pps;
     const count = Math.min(90, Math.max(1, Math.round(size / 94)));
     let film = '';
     for (let k=0; k<count; k++) {
-      const time = clip.in + (k + .5) / count * (clip.out - clip.in);
+      const time = clock.sourceAt((k+.5)/count*clock.duration);
       const frames = item.thumbs || [];
       const rate = frames.length / item.duration;
       const first = Math.max(0,Math.ceil(clip.in*rate-.5));
@@ -594,7 +599,7 @@ function tracks() {
       film += `<img draggable="false" src="${src}" alt="">`;
     }
     const left = start * pps;
-    start += T.length(clip);
+    start += clock.duration;
     return `<div class="block video-block" data-kind="video" data-index="${i}" style="left:${left}px;width:${size}px">
       <div class="frames">${film}</div><span>${clipLabel(clip)}</span></div>`;
   }).join('') || '<button id="addVideo">+ Add video</button>';
