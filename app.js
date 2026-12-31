@@ -289,17 +289,22 @@ function musicLength(m) {
   // The solo player also works before a video has been added.
   return available > 0 ? Math.min(T.length(m),available) : T.length(m);
 }
-function syncMusic() {
+function syncMusic(continuous = false) {
   const m = state.music;
-  if (!m) return;
+  if (!m) return 0;
   const el = media.get(m.id).el;
   const time = T.musicTime(m, current);
   const gain = (m.fadeIn || m.fadeOut) ? T.fade(m,current-m.start,musicLength(m)) : 1;
   checkSound(el, m.volume * gain);
-  if (!playing || time === null) { el.pause(); return; }
+  if (!playing || time === null) { el.pause(); return 0; }
   if (el.playbackRate !== m.speed) el.playbackRate = m.speed;
-  if (el.paused || Math.abs(el.currentTime - time) > .08) el.currentTime = time;
+  const drift = (el.currentTime - time) / m.speed;
+  // Don't restart a song that finished just ahead of the picture.
+  if (continuous && el.ended && drift < .5) return 0;
+  if (continuous && !el.paused && Math.abs(drift) < .5) return el.seeking ? 0 : drift;
+  if (el.paused || Math.abs(drift) > .08) el.currentTime = time;
   if (el.paused) el.play().catch(() => {});
+  return 0;
 }
 function sync() {
   const point = T.locate(state.clips, current);
@@ -318,7 +323,8 @@ function sync() {
       if (err.name !== 'AbortError') { pause(); toast('Could not start playback.'); }
     });
   }
-  syncMusic();
+  // On startup let the first decoded video frame start the music clock.
+  if (!playing || !state.music || !media.get(state.music.id).el.paused) syncMusic();
   paint();
   position();
   if (!playing && viewport.scrollWidth > viewport.clientWidth) {
@@ -330,24 +336,34 @@ function sync() {
 let raf;
 function tick() {
   if (!playing) return;
-  const point = T.locate(state.clips, current), el = player();
+  let {clip, index, start, end} = T.locate(state.clips, current);
+  const el = media.get(clip.id).el;
   if (el.readyState >= 2 && !el.seeking) {
-    const time = point.start + (el.currentTime - point.clip.in) / point.clip.speed;
-    if (time >= point.end - .001 || el.ended) {
-      const next = state.clips[point.index+1];
-      if (next?.id === point.clip.id && next.in === point.clip.out && next.speed === point.clip.speed && !el.ended) {
-        // A split with no removed material can play through without a decoder seek.
-        current = T.clamp(time,point.end,point.end+T.length(next));
-        syncVideoVolume();
-        position(); syncMusic(); paint();
-      } else {
-        current = point.end;
-        if (!next) { pause(); current = total(); }
-        sync();
-      }
+    // Keep the decoder running across contiguous splits, even when the rate changes.
+    // A single animation frame can cross several short clips.
+    const source = el.currentTime;
+    let next = state.clips[index+1];
+    while (!el.ended && source >= clip.out && next?.id === clip.id && next.in === clip.out) {
+      start = end;
+      clip = next;
+      end += T.length(clip);
+      index++;
+      next = state.clips[index+1];
+    }
+    if (source >= clip.out || el.ended) {
+      current = end;
+      if (!next) pause();
+      sync();
     } else {
-      current = T.clamp(time, point.start, point.end);
-      syncMusic(); paint(); position();
+      checkSound(el, clip.volume);
+      current = T.clamp(start + (source - clip.in) / clip.speed, start, end);
+      // Buffered audio can briefly lag a rate change. Ease the picture back into
+      // sync instead of interrupting the music with a seek.
+      const drift = syncMusic(true);
+      const tolerance = el.playbackRate === clip.speed ? .08 : .035;
+      const rate = Math.abs(drift) > tolerance ? clip.speed * (1 + .02 * Math.sign(drift)) : clip.speed;
+      if (el.playbackRate !== rate) el.playbackRate = rate;
+      paint(); position();
     }
   }
   if (playing) raf = requestAnimationFrame(tick);
