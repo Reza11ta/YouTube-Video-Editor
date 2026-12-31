@@ -191,7 +191,6 @@ h2+p{margin-top:5px}
 .field{white-space:nowrap;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .field input,select,textarea{width:100%;min-width:0;background:var(--soft);border:1px solid var(--line);padding:7px 8px;border-radius:7px;color:var(--ink);font-size:12px}
 #fadeScope{width:auto;padding:4px 6px;font-size:11px}
-#clipMotion{width:58%;padding:5px 8px}
 .ramp-row{min-height:24px;font-size:12px}
 .ramp-row label,#speedRamp{cursor:pointer}
 #speedRamp{appearance:none;margin:0;width:32px;height:18px;padding:3px;border-radius:12px;background:var(--hover);transition:background .15s}

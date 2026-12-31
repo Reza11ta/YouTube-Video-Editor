@@ -126,7 +126,6 @@ function number(id, label, value, min = 0, max = 999999, step = .01) {
 // Edits can shorten the picture without changing the source trims or caption times.
 function updateTiming() {
   const end = total(), title = state.titles[titleIndex];
-  if ($('musicStart')) $('musicStart').max = end ? Math.max(0,end-.01) : 999999;
   if (!title || !$('textStart')) return;
   $('textStart').max = Math.max(0,Math.min(end,title.end)-.01);
   $('textEnd').min = Math.min(title.end,title.start+.01);
@@ -156,10 +155,6 @@ function numeric(id, apply) {
     if (m) {
       $('musicIn').max = m.out-.01;
       $('musicOut').min = m.in+.01;
-      $('musicEnd').min = m.start+.01;
-      $('musicEnd').max = m.start+(media.get(m.id).duration-m.in)/m.speed;
-      $('musicEnd').value = $('musicEnd').defaultValue = round(m.start+T.length(m));
-      $('musicOut').value = $('musicOut').defaultValue = round(m.out);
     }
     $('total').textContent = stamp(total());
     tracks(); sync();
@@ -236,18 +231,6 @@ function clipPanel() {
         <small id="rampNote"></small>
       </div>` : ''}
       <button id="allSpeed" class="secondary" ${state.clips.length<2 || clip.ramp?'hidden':''}>${state.clips.some(c=>c.ramp)?'Set constant speed for all clips':'Apply speed to all clips'}</button>
-    </div>
-    <div class="group">
-      <label class="row">Motion<span class="spacer"></span>
-        <select id="clipMotion" aria-label="Clip motion">
-          <option value="">None</option>
-          <option value="in">Zoom in</option><option value="out">Zoom out</option>
-          <option value="left">Pan left</option><option value="right">Pan right</option>
-        </select>
-      </label>
-      <div id="motionControls" ${clip.motion ? '' : 'hidden'}>
-        ${range('motionAmount','Amount',(clip.motion?.amount ?? .15)*100,1,50,1,'%')}
-      </div>
     </div>
     <div class="group">
       <h3>Source range · seconds</h3>
@@ -330,16 +313,6 @@ function clipPanel() {
     state.clips.forEach(other => { other.speed = clip.speed; other.ramp = null; });
     toClip(); refresh();
   };
-  $('clipMotion').value = clip.motion?.type || '';
-  $('clipMotion').onchange = event => {
-    remember();
-    const type = event.target.value;
-    clip.motion = type ? {type, amount:$('motionAmount').valueAsNumber/100, from:0, to:1} : null;
-    $('motionControls').hidden = !type;
-    $('videoTrack').children[selected].querySelector('span').innerHTML = clipLabel(clip);
-    paint();
-  };
-  slider('motionAmount', value => { clip.motion.amount = value/100; paint(); });
   videoVolume('clipVolume');
 }
 function videoVolume(id) {
@@ -386,7 +359,6 @@ async function listen() {
 function audioPanel() {
   const m = state.music, item = m && media.get(m.id);
   const clip = state.clips[selected];
-  const end = m ? m.start + T.length(m) : 0;
   $('audio').innerHTML = `
     <div class="row"><h2>Original audio</h2><div class="spacer"></div>
       <small>${clip ? 'Clip '+(selected+1)+' of '+state.clips.length : ''}</small>
@@ -406,8 +378,6 @@ function audioPanel() {
         ${range('musicSpeed','Speed',m.speed,.25,4,.05,'×')}
         <h3>Music fade · seconds</h3>
         ${fadeFields('music',m)}
-        <h3>On timeline · seconds</h3>
-        <div class="pair">${number('musicStart','Start',m.start,0,total()?Math.max(0,total()-.01):999999)}${number('musicEnd','End',end,m.start+.01,m.start+(item.duration-m.in)/m.speed)}</div>
         <h3>In music file · seconds</h3>
         <div class="pair">${number('musicIn','In',m.in,0,m.out-.01)}${number('musicOut','Out',m.out,m.in+.01,item.duration)}</div>
         <p>Drag music to move it. Drag either edge to trim. Audio stops when the video ends.</p>`
@@ -437,12 +407,9 @@ function audioPanel() {
   slider('musicSpeed',value => {
     m.speed = value;
     item.el.playbackRate = value;
-    $('musicEnd').value = $('musicEnd').defaultValue = round(m.start+T.length(m));
     if (!solo) syncMusic();
     tracks();
-  }, () => { $('musicEnd').max = m.start+(item.duration-m.in)/m.speed; });
-  numeric('musicStart', value => m.start = value);
-  numeric('musicEnd', value => m.out = Math.min(item.duration, m.in + (value-m.start)*m.speed));
+  });
   numeric('musicIn', value => m.in = value);
   numeric('musicOut', value => m.out = value);
 }

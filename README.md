@@ -17,7 +17,7 @@ All processing runs locally. The editor works offline without installation, a bu
 1. Choose **Canvas → Shorts** for a 1080 × 1920 frame, 2.51× zoom and a blurred background. The full video fades in over 0.12 seconds and out over 1.5 seconds. Music settings stay unchanged. Drag the picture to keep the subject in view. Choose **Solid** for a custom background color.
 2. Click the ruler or type a time in the preview clock. Press **S** at both ends of an unwanted section, click that section and press **Delete**. The remaining clips move together. Use **Keep only** to isolate one clip.
 3. Open **Clip** to trim the selected segment and adjust its speed and volume. Use **Audio** to add music and set its volume separately.
-4. Drag the music strip to move it or drag either edge to trim it. **In / Out** selects seconds from the song. **Start / End** sets its placement on the timeline. Music and captions keep their timeline positions when you cut video, so check their timing after a cut.
+4. Drag the music strip to move it or drag either edge to trim it. Use **In / Out** under **In music file** to choose the exact section of the song. Music and captions keep their timeline positions when you cut video, so check their timing after a cut.
 5. Choose **Text → Add text** at the playhead. Drag the caption in Preview and set the duration, size and color in the Text panel.
 6. Click **Export**, choose your settings and click **Export video**. The file goes to your browser downloads unless you choose direct saving.
 
@@ -27,7 +27,7 @@ For horizontal footage, **Long video** sets a 1920 × 1080 canvas. Square and 4:
 
 To lower the original audio between 40 and 50 seconds, split at **00:40** and **00:50**. Click the middle segment on the video track and drag **Clip volume** in either **Clip** or **Audio**. The other segments and background music keep their levels. Use **Audio → Apply volume to all clips** only when you want the same volume throughout.
 
-For slow motion or fast playback, change **Clip speed** on the selected segment. For camera movement, choose **Clip → Motion** and adjust **Amount** to zoom or pan over that segment. The canvas settings stay the same for the other clips.
+For slow motion or fast playback, change **Clip speed** on the selected segment.
 
 Click the number beside a slider to type a precise value, such as **1.25** for zoom or **42.5** for volume. Press **Enter** or click elsewhere to apply it. Press **Esc** to cancel.
 

@@ -339,7 +339,7 @@ async function canCopyVideo(tracks, codec, width, height, fps) {
   const {clips,frame:f} = state, first = clips[0], last = clips.at(-1);
   // Splits used only for volume changes leave the original picture intact.
   if (clips.some((clip,i) => clip.id !== first.id || clip.speed !== 1 ||
-      clip.in !== (i ? clips[i-1].out : 0) || clip.fadeIn || clip.fadeOut || clip.motion) ||
+      clip.in !== (i ? clips[i-1].out : 0) || clip.fadeIn || clip.fadeOut) ||
       last.out !== media.get(first.id).duration || state.titles.length ||
       state.fadeIn || state.fadeOut ||
       f.zoom !== 1 || f.x || f.y || filterStyle(state.filter,state.intensity) !== 'none') return false;

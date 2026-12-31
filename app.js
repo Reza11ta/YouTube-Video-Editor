@@ -230,7 +230,7 @@ function draw(ctx, source, time) {
   const f = state.frame;
   const effect = filterStyle(state.filter, state.intensity);
   const point = T.locate(state.clips,time);
-  const [x,y,w,h] = T.placement(f,width,height,sw,sh,point);
+  const [x,y,w,h] = T.placement(f,width,height,sw,sh);
   if (f.blur && (x>0 || y>0 || x+w<width || y+h<height)) {
     const k = 192 / Math.min(width,height);
     const bw = Math.round(width*k), bh = Math.round(height*k);
@@ -570,8 +570,7 @@ function clipLabel(clip) {
   const volume = clip.volume === 1 ? icon('film') :
     icon(clip.volume ? 'volume-2' : 'volume-x') + round(clip.volume*100) + '% · ';
   const speed = (clip.ramp ? 'Ramp · ' : '') + (clip.speed === 1 ? '' : clip.speed + '× · ');
-  const motion = clip.motion ? icon({in:'zoom-in',out:'zoom-out',left:'move-horizontal',right:'move-horizontal'}[clip.motion.type]) : '';
-  return volume + motion + speed + safe(media.get(clip.id).file.name);
+  return volume + speed + safe(media.get(clip.id).file.name);
 }
 function tracks() {
   updateTiming();
@@ -624,8 +623,15 @@ function musicLane() {
   const m = state.music;
   if (m && m.start >= total()) {
     $('musicTrack').innerHTML = '<button id="showMusic"></button>';
-    $('showMusic').textContent = total() ? 'Music starts after the video · Edit timing' : media.get(m.id).file.name + ' · Edit music';
-    $('showMusic').onclick = () => { kind = 'music'; tab('audio'); selection(); };
+    $('showMusic').textContent = total() ? 'Music is past the end · Move to start' : media.get(m.id).file.name + ' · Edit music';
+    $('showMusic').onclick = () => {
+      if (total()) {
+        pause(); remember();
+        m.start = 0;
+        musicLane(); drawWave(); sync();
+      }
+      kind = 'music'; tab('audio'); selection();
+    };
     return;
   }
   $('musicTrack').innerHTML = m ? `<div class="block music-block" data-kind="music" style="left:${m.start*pps}px;width:${Math.min(T.length(m),total()-m.start)*pps}px"><canvas id="wave"></canvas><span>${icon('eighth-notes')}${safe(media.get(m.id).file.name)}</span><i data-trim="left"></i><i data-trim="right"></i></div>` : '<button id="addMusic">+ Add music</button>';
