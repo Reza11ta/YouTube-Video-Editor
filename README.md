@@ -31,6 +31,14 @@ For slow motion or fast playback, change **Clip speed** on the selected segment.
 
 Click the number beside a slider to type a precise value, such as **1.25** for zoom or **42.5** for volume. Press **Enter** or click elsewhere to apply it. Press **Esc** to cancel.
 
+## Ease into slow motion
+
+1. Split at both ends of the action, select the middle clip and turn on **Clip → Speed ramp**. A normal clip starts at **1×**, eases down to **0.4×**, then returns to **1×**. If you already set a different clip speed, it becomes the target.
+2. Adjust **Target speed** for slower or faster action. **In (s)** and **Out (s)** set each transition in playback seconds. Set either to zero for an instant change. The editor shortens transitions to fit short clips.
+3. Click or drag on the curve to check the timing. The chart shows the new clip duration. Turn off **Speed ramp** for a constant target speed, or choose **Reset to 1×** for normal playback.
+
+With the default 0.6-second transitions, five seconds of footage play for 11.6 seconds. The original sound follows the picture. Music and captions stay on the project clock, so check their timing after changing speed.
+
 ## Filters and fades
 
 - **Filters** shows eight looks using the current video frame. Pick a thumbnail and adjust **Intensity**. **Original** bypasses the filter, while **Reset** also restores intensity to 100%. Filters affect the video and its blurred background. Captions keep their colors.

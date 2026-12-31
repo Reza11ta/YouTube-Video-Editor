@@ -192,6 +192,20 @@ h2+p{margin-top:5px}
 .field input,select,textarea{width:100%;min-width:0;background:var(--soft);border:1px solid var(--line);padding:7px 8px;border-radius:7px;color:var(--ink);font-size:12px}
 #fadeScope{width:auto;padding:4px 6px;font-size:11px}
 #clipMotion{width:58%;padding:5px 8px}
+.ramp-row{min-height:24px;font-size:12px}
+.ramp-row label,#speedRamp{cursor:pointer}
+#speedRamp{appearance:none;margin:0;width:32px;height:18px;padding:3px;border-radius:12px;background:var(--hover);transition:background .15s}
+#speedRamp:checked{background:var(--accent)}
+#speedRamp::after{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:transform .15s}
+#speedRamp:checked::after{background:var(--on);transform:translateX(14px)}
+#resetRamp{min-height:24px;padding:0 6px;font-size:11px;color:var(--muted)}
+.ramp-controls{display:grid;gap:8px}
+.ramp-chart{background:var(--soft);padding:7px 10px;border-radius:8px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#rampRates{color:var(--accent);font-weight:620}
+#rampGraph{display:block;width:100%;height:40px;margin-top:4px;cursor:ew-resize}
+#rampCursor{stroke:var(--ink);opacity:.7}
+#rampLine{stroke:var(--accent);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#rampNote:empty{display:none}
 .fade-fields input{padding-inline:6px}
 .fade-fields .field{gap:5px}
 .song{background:var(--soft);border-radius:7px;padding:3px 0;font-size:12px}

@@ -547,7 +547,16 @@ function position() {
     $('now').style.width = (value.length+.4)+'ch';
   }
   $('head').style.transform = `translateX(${current * pps}px)`;
-  $('split').disabled = !T.canSplit(T.locate(state.clips, current), current);
+  const point = T.locate(state.clips,current);
+  $('split').disabled = !T.canSplit(point,current);
+  const cursor = $('rampCursor');
+  if (cursor) {
+    cursor.style.display = point?.index === selected ? '' : 'none';
+    if (point?.index === selected) {
+      const x = 240*(current-point.start)/(point.end-point.start);
+      cursor.setAttribute('transform','translate('+x+' 0)');
+    }
+  }
   const pos = current * pps - viewport.scrollLeft;
   if (playing && (pos > viewport.clientWidth - 16 || pos < 0)) viewport.scrollLeft = current * pps;
 }

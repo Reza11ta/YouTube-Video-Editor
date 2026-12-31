@@ -176,6 +176,31 @@ function bindFades(id, track) {
   numeric(id+'FadeIn', n => track.fadeIn = n);
   numeric(id+'FadeOut', n => track.fadeOut = n);
 }
+// Keep the playhead on the same source frame when the selected clip changes length.
+function retime(change) {
+  const {clip,source,index} = T.locate(state.clips,current);
+  change();
+  current = T.duration(state.clips.slice(0,index)) + T.timing(clip).elapsedAt(source);
+}
+function drawRamp(clip) {
+  if (!clip.ramp) return;
+  const clock = T.timing(clip), duration = clock.duration;
+  const points = [];
+  for (let i=0; i<=240; i++) {
+    const speed = clock.speedAt(duration*i/240);
+    const y = 20-28*(speed-(1+clip.speed)/2)/Math.max(.05,Math.abs(1-clip.speed));
+    points.push(i+','+y.toFixed(2));
+  }
+  $('rampLine').setAttribute('points',points.join(' '));
+  const rates = [clock.speedAt(0)];
+  if (clip.ramp.enter.seconds && clip.ramp.exit.seconds) rates.push(clip.speed);
+  rates.push(clock.speedAt(duration));
+  $('rampRates').textContent = rates.map(n => round(n)+'×').filter((v,i,all) => v!==all[i-1]).join(' → ');
+  $('rampDuration').textContent = round(duration)+' s';
+  $('rampNote').textContent = clip.speed===1 ? 'Set a target speed above or below 1×.'
+    : clock.scale < .99999 ? 'Transitions shortened to fit this clip.'
+    : !clip.ramp.enter.seconds && !clip.ramp.exit.seconds ? 'Set In or Out to smooth the speed change.' : '';
+}
 let fadeScope = 'video';
 function clipPanel() {
   const clip = state.clips[selected];
@@ -189,8 +214,28 @@ function clipPanel() {
     <p id="clipInfo">Clip ${selected+1} of ${state.clips.length} · ${stamp(T.length(clip))}</p>
     <div class="group">
       ${range('clipVolume','Clip volume',clip.volume*100,0,100,1,'%')}
-      ${range('videoSpeed','Clip speed',clip.speed,.25,4,.05,'×')}
-      <button id="allSpeed" class="secondary" ${state.clips.length<2?'hidden':''}>Apply speed to all clips</button>
+      ${range('videoSpeed',clip.ramp?'Target speed':'Clip speed',clip.speed,.25,4,.05,'×')}
+      <div class="row ramp-row">
+        <label for="speedRamp">Speed ramp</label><span class="spacer"></span>
+        <button id="resetRamp" ${clip.ramp?'':'hidden'}>Reset to 1×</button>
+        <input type="checkbox" role="switch" id="speedRamp" ${clip.ramp?'checked':''}
+          title="Ease into the target speed and back to normal">
+      </div>
+      ${clip.ramp ? `<div class="ramp-controls">
+        <div class="ramp-chart">
+          <div class="row"><span id="rampRates"></span><span class="spacer"></span><span id="rampDuration"></span></div>
+          <svg id="rampGraph" viewBox="0 0 240 40" preserveAspectRatio="none">
+            <title>Click or drag to preview this clip</title>
+            <polyline id="rampLine"/><line id="rampCursor" y2="40"/>
+          </svg>
+        </div>
+        <div class="pair fade-fields">
+          ${number('rampIn','In (s)',clip.ramp.enter.seconds,0,999,.1)}
+          ${number('rampOut','Out (s)',clip.ramp.exit.seconds,0,999,.1)}
+        </div>
+        <small id="rampNote"></small>
+      </div>` : ''}
+      <button id="allSpeed" class="secondary" ${state.clips.length<2 || clip.ramp?'hidden':''}>${state.clips.some(c=>c.ramp)?'Set constant speed for all clips':'Apply speed to all clips'}</button>
     </div>
     <div class="group">
       <label class="row">Motion<span class="spacer"></span>
@@ -225,24 +270,64 @@ function clipPanel() {
   $('fadeScope').value = fadeScope;
   $('fadeScope').onchange = e => { fadeScope = e.target.value; showFades(); };
   showFades();
-  numeric('clipIn', n => { clip.in = n; toClip(); });
-  numeric('clipOut', n => { clip.out = n; toClip(); });
+  function updateCurve() {
+    if (!clip.ramp) return;
+    // After a split inside a transition, a new edit should reach its new target.
+    clip.ramp.enter.to = 1;
+    clip.ramp.exit.from = 1;
+    drawRamp(clip);
+  }
+  function trim(edge,n) {
+    clip[edge] = n;
+    toClip();
+    updateCurve();
+  }
+  numeric('clipIn', n => trim('in',n));
+  numeric('clipOut', n => trim('out',n));
+  function toggleRamp(enabled, reset = false) {
+    pause(); remember();
+    retime(() => {
+      clip.ramp = enabled ? T.ramp() : null;
+      if (reset) clip.speed = 1;
+      else if (enabled && clip.speed === 1) clip.speed = .4;
+    });
+    $('total').textContent = stamp(total());
+    clipPanel(); tracks(); sync();
+  }
+  $('speedRamp').onchange = e => toggleRamp(e.target.checked);
+  $('resetRamp').onclick = () => toggleRamp(false,true);
+  if (clip.ramp) {
+    drawRamp(clip);
+    $('rampGraph').onpointerdown = event => {
+      if (event.button !== 0) return;
+      document.activeElement.blur();
+      const box = event.currentTarget.getBoundingClientRect();
+      const start = T.duration(state.clips.slice(0,selected)), length = T.length(clip);
+      const scrub = e => seek(start+T.clamp((e.clientX-box.left)/box.width,0,1)*length);
+      scrub(event);
+      drag(event,scrub);
+    };
+    for (const [id,side] of [['rampIn','enter'],['rampOut','exit']]) {
+      numeric(id,seconds => {
+        retime(() => { clip.ramp[side].seconds = seconds; updateCurve(); });
+      });
+    }
+  }
+  const sameSpeed = () => state.clips.every(c => !c.ramp && c.speed === clip.speed);
   slider('videoSpeed', value => {
     pause();
-    const {clip: at, source, index} = T.locate(state.clips,current);
-    clip.speed = value;
-    current = T.duration(state.clips.slice(0,index)) + (source-at.in)/at.speed;
+    retime(() => { clip.speed = value; updateCurve(); });
     $('total').textContent = stamp(total());
     tracks();
   }, () => {
     $('clipInfo').textContent = 'Clip '+(selected+1)+' of '+state.clips.length+' · '+stamp(T.length(clip));
-    $('allSpeed').disabled = state.clips.every(c => c.speed === clip.speed);
+    $('allSpeed').disabled = sameSpeed();
     sync();
   });
-  $('allSpeed').disabled = state.clips.every(c => c.speed === clip.speed);
+  $('allSpeed').disabled = sameSpeed();
   $('allSpeed').onclick = () => {
     pause(); remember();
-    state.clips.forEach(other => other.speed = clip.speed);
+    state.clips.forEach(other => { other.speed = clip.speed; other.ramp = null; });
     toClip(); refresh();
   };
   $('clipMotion').value = clip.motion?.type || '';
