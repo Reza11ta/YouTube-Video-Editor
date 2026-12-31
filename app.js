@@ -554,7 +554,7 @@ function trackLabel(name, symbol, button = '') {
 }
 function clipLabel(clip) {
   const volume = clip.volume === 1 ? icon('film') :
-    icon(clip.volume ? 'volume-2' : 'volume-x') + Math.round(clip.volume*100) + '% · ';
+    icon(clip.volume ? 'volume-2' : 'volume-x') + round(clip.volume*100) + '% · ';
   const speed = clip.speed === 1 ? '' : clip.speed + '× · ';
   const motion = clip.motion ? icon({in:'zoom-in',out:'zoom-out',left:'move-horizontal',right:'move-horizontal'}[clip.motion.type]) : '';
   return volume + motion + speed + safe(media.get(clip.id).file.name);
@@ -639,6 +639,8 @@ function drag(event, move, finish = () => {}) {
 }
 rail.onpointerdown = event => {
   if (!total() || event.button !== 0 || event.target.closest('button')) return;
+  // Commit a pending value before selecting a different clip rebuilds its panel.
+  if (document.activeElement.matches('.slider-value input')) document.activeElement.blur();
   const block = event.target.closest('[data-kind]');
   if (block) {
     kind = block.dataset.kind;

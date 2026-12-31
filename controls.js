@@ -34,7 +34,7 @@ function filterPanel() {
     <p>Applies to all video clips.</p>`;
   $('intensity').disabled = state.filter === 'Original';
   $('resetFilter').disabled = state.filter === 'Original' && state.intensity === 100;
-  slider('intensity','%',value => { state.intensity = value; paint(); });
+  slider('intensity',value => { state.intensity = value; paint(); });
   function choose(name, intensity) {
     if (name === state.filter && intensity === state.intensity) return;
     remember();
@@ -69,20 +69,54 @@ function filterPreviews() {
 
 // A pointer gesture (or one keyboard edit) is a single undo operation.
 function range(id, label, value, min, max, step, unit) {
-  return `<label class="slider"><span>${label}</span><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${value}${unit}</output></label>`;
+  const limits = `min="${min}" max="${max}" step="0.01" value="${round(value)}"`;
+  return `<div class="slider">
+    <label for="${id}">${label}</label>
+    <input id="${id}" type="range" ${limits} data-step="${step}">
+    <label class="slider-value" title="Click to type a value">
+      <input id="${id}Value" type="number" inputmode="decimal" ${limits} aria-label="${label} (${unit.trim()})">${unit}
+    </label>
+  </div>`;
 }
-function slider(id, unit, update, end = () => {}) {
-  const el = $(id);
+function showSliderValue(el) {
   fillRange(el);
+  $(el.id+'Value').value = el.value;
+}
+function slider(id, update, end = () => {}) {
+  const el = $(id), field = $(id+'Value');
+  field.disabled = el.disabled;
+  showSliderValue(el);
   let active = false;
-  el.oninput = () => {
+  function apply() {
     if (!active) remember();
     active = true;
-    fillRange(el);
-    el.nextElementSibling.textContent = el.value + unit;
+    showSliderValue(el);
     update(el.valueAsNumber);
+  }
+  el.oninput = () => {
+    // Keep dragging in familiar increments while allowing finer typed values.
+    const step = Number(el.dataset.step);
+    if (el.matches(':active')) el.value = Math.round(el.valueAsNumber / step) * step;
+    if (field.value !== el.value) apply();
   };
   el.onchange = () => { active = false; end(); };
+  field.onfocus = () => field.select();
+  field.onkeydown = e => {
+    if (e.key === 'Escape') field.value = el.value;
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      field.blur();
+    }
+  };
+  field.onblur = () => {
+    const before = el.value;
+    // The range normalizes precision and clamps the value to its limits.
+    if (Number.isFinite(field.valueAsNumber)) el.value = field.value;
+    field.value = el.value;
+    if (el.value === before) return;
+    apply();
+    el.onchange();
+  };
 }
 function number(id, label, value, min = 0, max = 999999, step = .01) {
   min = Math.min(min, value);
@@ -154,7 +188,7 @@ function clipPanel() {
     <h2 class="filename">${safe(item.file.name)}</h2>
     <p id="clipInfo">Clip ${selected+1} of ${state.clips.length} · ${stamp(T.length(clip))}</p>
     <div class="group">
-      ${range('clipVolume','Clip volume',Math.round(clip.volume*100),0,100,1,'%')}
+      ${range('clipVolume','Clip volume',clip.volume*100,0,100,1,'%')}
       ${range('videoSpeed','Clip speed',clip.speed,.25,4,.05,'×')}
       <button id="allSpeed" class="secondary" ${state.clips.length<2?'hidden':''}>Apply speed to all clips</button>
     </div>
@@ -167,7 +201,7 @@ function clipPanel() {
         </select>
       </label>
       <div id="motionControls" ${clip.motion ? '' : 'hidden'}>
-        ${range('motionAmount','Amount',Math.round((clip.motion?.amount ?? .15)*100),1,50,1,'%')}
+        ${range('motionAmount','Amount',(clip.motion?.amount ?? .15)*100,1,50,1,'%')}
       </div>
     </div>
     <div class="group">
@@ -193,14 +227,18 @@ function clipPanel() {
   showFades();
   numeric('clipIn', n => { clip.in = n; toClip(); });
   numeric('clipOut', n => { clip.out = n; toClip(); });
-  slider('videoSpeed','×', value => {
+  slider('videoSpeed', value => {
     pause();
     const {clip: at, source, index} = T.locate(state.clips,current);
     clip.speed = value;
     current = T.duration(state.clips.slice(0,index)) + (source-at.in)/at.speed;
     $('total').textContent = stamp(total());
     tracks();
-  },refresh);
+  }, () => {
+    $('clipInfo').textContent = 'Clip '+(selected+1)+' of '+state.clips.length+' · '+stamp(T.length(clip));
+    $('allSpeed').disabled = state.clips.every(c => c.speed === clip.speed);
+    sync();
+  });
   $('allSpeed').disabled = state.clips.every(c => c.speed === clip.speed);
   $('allSpeed').onclick = () => {
     pause(); remember();
@@ -216,11 +254,11 @@ function clipPanel() {
     $('videoTrack').children[selected].querySelector('span').innerHTML = clipLabel(clip);
     paint();
   };
-  slider('motionAmount','%', value => { clip.motion.amount = value/100; paint(); });
+  slider('motionAmount', value => { clip.motion.amount = value/100; paint(); });
   videoVolume('clipVolume');
 }
 function videoVolume(id) {
-  slider(id,'%', value => {
+  slider(id, value => {
     const clip = state.clips[selected];
     clip.volume = value / 100;
     syncVideoVolume();
@@ -229,8 +267,7 @@ function videoVolume(id) {
     const other = $(id === 'videoVolume' ? 'clipVolume' : 'videoVolume');
     if (other) {
       other.value = value;
-      other.nextElementSibling.textContent = value + '%';
-      fillRange(other);
+      showSliderValue(other);
     }
   });
 }
@@ -270,7 +307,7 @@ function audioPanel() {
       <small>${clip ? 'Clip '+(selected+1)+' of '+state.clips.length : ''}</small>
     </div>
     ${clip ? `<div class="clip-level">
-      ${range('videoVolume','Clip volume',Math.round(clip.volume*100),0,100,1,'%')}
+      ${range('videoVolume','Clip volume',clip.volume*100,0,100,1,'%')}
       <button class="secondary" id="allVolume" ${state.clips.length<2?'hidden':''}>Apply volume to all clips</button>
     </div>` : '<p>Add a video to adjust its volume.</p>'}
     <div class="group">
@@ -280,7 +317,7 @@ function audioPanel() {
       </div>
       ${m ? `<div class="row song"><button id="solo" title="Listen to music">${icon('play')}</button>
         <span class="filename">${safe(item.file.name)}</span><button id="removeMusic" title="Remove music">${icon('trash')}</button></div>
-        ${range('musicVolume','Volume',Math.round(m.volume*100),0,100,1,'%')}
+        ${range('musicVolume','Volume',m.volume*100,0,100,1,'%')}
         ${range('musicSpeed','Speed',m.speed,.25,4,.05,'×')}
         <h3>Music fade · seconds</h3>
         ${fadeFields('music',m)}
@@ -308,11 +345,11 @@ function audioPanel() {
   bindFades('music',m);
   $('solo').onclick = listen;
   $('removeMusic').onclick = () => { kind = 'music'; discard(false); };
-  slider('musicVolume','%', value => {
+  slider('musicVolume', value => {
     m.volume = value/100;
     if (!solo) syncMusic();
   });
-  slider('musicSpeed','×',value => {
+  slider('musicSpeed',value => {
     m.speed = value;
     item.el.playbackRate = value;
     $('musicEnd').value = $('musicEnd').defaultValue = round(m.start+T.length(m));
@@ -432,7 +469,7 @@ function canvasPanel() {
   $('long').onclick = () => preset(T.frame());
   $('shorts').onclick = () => preset({...T.frame('9:16',2.51),blur:true}, {fadeIn:0.12, fadeOut:1.5});
   document.querySelectorAll('[data-ratio]').forEach(b => b.onclick = () => set({...transform,ratio:b.dataset.ratio}));
-  slider('zoom','×',v => { f.zoom=v; paint(); });
+  slider('zoom',v => { f.zoom=v; paint(); });
   numeric('posX',v => f.x=v);
   numeric('posY',v => f.y=v);
   $('solid').onclick = () => set({blur:false});
@@ -526,7 +563,7 @@ function textPanel() {
     titleLane(); selection(); paint();
   };
   $('words').onblur = () => editing = false;
-  slider('font',' px', value => { title.size=value; paint(); });
+  slider('font', value => { title.size=value; paint(); });
   colorInput('textColor', value => title.color=value);
   numeric('textX', value => title.x=value);
   numeric('textY', value => title.y=value);
