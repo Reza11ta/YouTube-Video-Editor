@@ -398,17 +398,6 @@ $('play').onclick = togglePlay;
 for (const button of document.querySelectorAll('[data-jump]')) {
   button.onclick = () => seek(current + Number(button.dataset.jump), true);
 }
-function stepTime(direction) {
-  const point = T.locate(state.clips, current + (direction < 0 ? -1e-6 : 0));
-  if (!point) return 0;
-  const fps = media.get(point.clip.id).fps || 30;
-  const clock = T.timing(point.clip);
-  const source = clock.sourceAt(current-point.start);
-  const target = T.clamp(source+direction/fps,point.clip.in,point.clip.out);
-  return Math.abs(point.start+clock.elapsedAt(target)-current);
-}
-$('back').onclick = () => seek(current - stepTime(-1));
-$('forward').onclick = () => seek(current + stepTime(1));
 $('now').onfocus = e => { pause(); e.target.select(); };
 $('now').onkeydown = e => {
   if (e.key === 'Escape') e.target.value = '';
@@ -519,8 +508,6 @@ async function prepare(item) {
     const track = await input.getPrimaryVideoTrack();
     if (!track || !await track.canDecode()) return;
     const sink = new MB.CanvasSink(track, {width: 160, height: 90, fit: 'cover', poolSize: 2});
-    const {averagePacketRate} = await track.computePacketStats(100);
-    if (Number.isFinite(averagePacketRate) && averagePacketRate>0) item.fps=averagePacketRate;
     const count = Math.min(48, Math.max(16, Math.ceil(item.duration / 2)));
     const ts = Array.from({length: count}, (_, i) => (i + .5) * item.duration / count);
     const frame = document.createElement('canvas');
@@ -681,22 +668,34 @@ rail.onpointerdown = event => {
   drag(event, scrub);
 };
 $('shortcuts').onclick = () => message('Keyboard shortcuts', [
-  ['Play or pause','Space'],['Step back or forward','←  /  →'],['Jump one second','Shift + ←  /  →'],
+  ['Play or pause','Space'],['Back 1 second','←  /  ↓'],['Forward 1 second','→  /  ↑'],
   ['Go to start or end','Home  /  End'],['Split at playhead','S'],['Delete selection','Delete'],
   ['Undo','Ctrl + Z'],['Redo','Ctrl + Y']
 ].map(([key,action]) => `<div class="row keys">${key}<kbd>${action}</kbd></div>`).join(''));
 document.onkeydown = event => {
-  if (event.target.matches('textarea,input:not([type=range]),select') || document.querySelector('dialog[open]')) return;
-  const cmd = event.ctrlKey || event.metaKey;
+  if (event.defaultPrevented || event.isComposing || event.altKey || document.querySelector('dialog[open]')) return;
+  const target = event.target === document ? document.activeElement : event.target;
+  if (target.isContentEditable || target.type === 'text' || target.type === 'textarea') return;
   const key = event.key.toLowerCase();
-  const action = cmd ? {z: event.shiftKey ? 'redo' : 'undo', y: 'redo'}[key]
-    : {s:'split',delete:'delete',backspace:'delete',' ':'play'}[key];
-  if (action) { event.preventDefault(); $(action).click(); }
-  if (!cmd && total() && ['arrowleft','arrowright','home','end'].includes(key)) {
-    if (event.target.matches('input[type=range]')) return;
+  if (event.ctrlKey || event.metaKey) {
+    // Keep native undo for typing. Use physical keys on non-Latin layouts.
+    if (target.type === 'number' && target.value !== target.defaultValue) return;
+    const shortcut = key === 'z' || key === 'y' ? key : {KeyZ:'z', KeyY:'y'}[event.code];
+    if (shortcut) {
+      event.preventDefault();
+      $(shortcut === 'z' && !event.shiftKey ? 'undo' : 'redo').click();
+    }
+    return;
+  }
+  if (target.matches('input:not([type=range]),select')) return;
+  const action = {s:'split',delete:'delete',backspace:'delete',' ':'play'}[key];
+  if (action) { event.preventDefault(); $(action).click(); return; }
+  if (!total() || target.type === 'range') return;
+  const jump = {arrowleft:'back',arrowdown:'back',arrowright:'forward',arrowup:'forward'}[key];
+  if (jump || key === 'home' || key === 'end') {
     event.preventDefault();
-    const step = event.shiftKey ? 1 : stepTime(key === 'arrowleft' ? -1 : 1);
-    seek(key === 'home' ? 0 : key === 'end' ? total() : current + (key === 'arrowleft' ? -step : step));
+    if (jump) $(jump).click();
+    else seek(key === 'home' ? 0 : total());
     viewport.scrollLeft = current*pps - viewport.clientWidth/2;
   }
 };

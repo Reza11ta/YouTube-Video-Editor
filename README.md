@@ -70,12 +70,13 @@ Codec support depends on Windows, the browser and the hardware. If encoding fail
 | Action | Keys |
 | --- | --- |
 | Play or pause | Space |
-| Step backward or forward | ← or → |
-| Jump one second | Shift + ← or → |
+| Back 1 second | ← or ↓ |
+| Forward 1 second | → or ↑ |
 | Jump to start or end | Home or End |
 | Split at the playhead | S |
 | Remove selection | Delete |
-| Undo or redo | Ctrl + Z or Ctrl + Y |
+| Undo | Ctrl + Z |
+| Redo | Ctrl + Y or Ctrl + Shift + Z |
 
 ## How it works
 

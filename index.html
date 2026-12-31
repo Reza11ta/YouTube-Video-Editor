@@ -48,7 +48,8 @@
           <div class="quick-keys">
             <h3>Quick shortcuts</h3>
             <div class="row keys">Play or pause <kbd>Space</kbd></div>
-            <div class="row keys">Step one frame <kbd>← &nbsp; →</kbd></div>
+            <div class="row keys">Back 1 second <kbd>← &nbsp; ↓</kbd></div>
+            <div class="row keys">Forward 1 second <kbd>→ &nbsp; ↑</kbd></div>
             <div class="row keys">Split at playhead <kbd>S</kbd></div>
             <div class="row keys">Delete selection <kbd>Del</kbd></div>
           </div>
@@ -72,9 +73,9 @@
         <div class="row playback">
           <button data-jump="-10" title="Back 10 seconds" data-icon="rotate-ccw">10</button>
           <button data-jump="-5" title="Back 5 seconds" data-icon="rotate-ccw">5</button>
-          <button id="back" title="Step back (Left arrow)" data-icon="step-back"></button>
+          <button id="back" data-jump="-1" title="Back 1 second (← or ↓)" data-icon="rotate-ccw">1</button>
           <button id="play" title="Play (Space)" data-icon="play"></button>
-          <button id="forward" title="Step forward (Right arrow)" data-icon="step-forward"></button>
+          <button id="forward" data-jump="1" title="Forward 1 second (→ or ↑)" data-icon="rotate-ccw">1</button>
           <button data-jump="5" title="Forward 5 seconds" data-icon="rotate-ccw">5</button>
           <button data-jump="10" title="Forward 10 seconds" data-icon="rotate-ccw">10</button>
         </div>

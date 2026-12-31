@@ -80,7 +80,8 @@ function range(id, label, value, min, max, step, unit) {
 }
 function showSliderValue(el) {
   fillRange(el);
-  $(el.id+'Value').value = el.value;
+  const field = $(el.id+'Value');
+  field.value = field.defaultValue = el.value;
 }
 function slider(id, update, end = () => {}) {
   const el = $(id), field = $(id+'Value');
