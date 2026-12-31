@@ -229,7 +229,8 @@ function draw(ctx, source, time) {
   const sw = source.videoWidth || source.width, sh = source.videoHeight || source.height;
   const f = state.frame;
   const effect = filterStyle(state.filter, state.intensity);
-  const [x,y,w,h] = T.placement(f,width,height,sw,sh);
+  const point = T.locate(state.clips,time);
+  const [x,y,w,h] = T.placement(f,width,height,sw,sh,point);
   if (f.blur && (x>0 || y>0 || x+w<width || y+h<height)) {
     const k = 192 / Math.min(width,height);
     const bw = Math.round(width*k), bh = Math.round(height*k);
@@ -252,7 +253,6 @@ function draw(ctx, source, time) {
   ctx.drawImage(source,x,y,w,h);
   if (effect !== 'none') ctx.filter = 'none';
   drawTitles(ctx,time);
-  const point = T.locate(state.clips,time);
   let opacity = state.fadeIn || state.fadeOut ? T.fade(state,time,total()) : 1;
   if (point.clip.fadeIn || point.clip.fadeOut) {
     opacity = Math.min(opacity,T.fade(point.clip,time-point.start,T.length(point.clip)));
@@ -540,7 +540,8 @@ function clipLabel(clip) {
   const volume = clip.volume === 1 ? icon('film') :
     icon(clip.volume ? 'volume-2' : 'volume-x') + Math.round(clip.volume*100) + '% · ';
   const speed = clip.speed === 1 ? '' : clip.speed + '× · ';
-  return volume + speed + safe(media.get(clip.id).file.name);
+  const motion = clip.motion ? icon({in:'zoom-in',out:'zoom-out',left:'move-horizontal',right:'move-horizontal'}[clip.motion.type]) : '';
+  return volume + motion + speed + safe(media.get(clip.id).file.name);
 }
 function tracks() {
   updateTiming();

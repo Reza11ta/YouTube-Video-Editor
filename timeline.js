@@ -29,7 +29,16 @@ const Timeline = (() => {
     if (!canSplit(point, time)) return -1;
     const { index, clip, source } = point;
     // A split creates an internal cut, not another pair of fades.
-    clips.splice(index, 1, { ...clip, out: source, fadeOut: 0 }, { ...clip, in: source, fadeIn: 0 });
+    const left = { ...clip, out: source, fadeOut: 0 };
+    const right = { ...clip, in: source, fadeIn: 0 };
+    if (clip.motion) {
+      // Keep the same camera position at the cut without linking the new controls.
+      const {from,to} = clip.motion;
+      const mid = from + (to-from)*(source-clip.in)/(clip.out-clip.in);
+      left.motion = {...clip.motion, to:mid};
+      right.motion = {...clip.motion, from:mid};
+    }
+    clips.splice(index, 1, left, right);
     return index + 1;
   }
 
@@ -71,10 +80,25 @@ const Timeline = (() => {
     return { ratio, zoom, x: 0, y: 0, blur: false, color: '#14141c' };
   }
 
-  function placement(frame, width, height, sourceWidth, sourceHeight) {
-    const scale = Math.min(width / sourceWidth, height / sourceHeight) * frame.zoom;
+  function placement(frame, width, height, sourceWidth, sourceHeight, point) {
+    let scale = Math.min(width / sourceWidth, height / sourceHeight) * frame.zoom;
+    let pan = 0;
+    const motion = point?.clip.motion;
+    if (motion) {
+      const {type,amount,from,to} = motion;
+      const progress = (point.source-point.clip.in)/(point.clip.out-point.clip.in);
+      const t = from+(to-from)*progress;
+      const eased = t*t*(3-2*t);
+      if (type === 'left' || type === 'right') {
+        // The extra crop keeps the moving edge inside the original composition.
+        pan = (type === 'left' ? -1 : 1)*(eased-.5)*amount*Math.min(width,sourceWidth*scale);
+        scale *= 1+amount;
+      } else {
+        scale *= 1+amount*(type === 'in' ? eased : 1-eased);
+      }
+    }
     const w = sourceWidth * scale, h = sourceHeight * scale;
-    return [(width - w) / 2 + width * frame.x / 100, (height - h) / 2 + height * frame.y / 100, w, h];
+    return [(width - w) / 2 + width * frame.x / 100 + pan, (height - h) / 2 + height * frame.y / 100, w, h];
   }
 
   return { clamp, length, duration, span, locate, canSplit, split, remove, musicTime, fade, resolution, frame, placement };

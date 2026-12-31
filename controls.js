@@ -159,6 +159,18 @@ function clipPanel() {
       <button id="allSpeed" class="secondary" ${state.clips.length<2?'hidden':''}>Apply speed to all clips</button>
     </div>
     <div class="group">
+      <label class="row">Motion<span class="spacer"></span>
+        <select id="clipMotion" aria-label="Clip motion">
+          <option value="">None</option>
+          <option value="in">Zoom in</option><option value="out">Zoom out</option>
+          <option value="left">Pan left</option><option value="right">Pan right</option>
+        </select>
+      </label>
+      <div id="motionControls" ${clip.motion ? '' : 'hidden'}>
+        ${range('motionAmount','Amount',Math.round((clip.motion?.amount ?? .15)*100),1,50,1,'%')}
+      </div>
+    </div>
+    <div class="group">
       <h3>Source range · seconds</h3>
       <div class="pair">${number('clipIn','In',clip.in,0,clip.out-.01)}${number('clipOut','Out',clip.out,clip.in+.01,item.duration)}</div>
     </div>
@@ -189,11 +201,22 @@ function clipPanel() {
     $('total').textContent = stamp(total());
     tracks();
   },refresh);
+  $('allSpeed').disabled = state.clips.every(c => c.speed === clip.speed);
   $('allSpeed').onclick = () => {
     pause(); remember();
     state.clips.forEach(other => other.speed = clip.speed);
     toClip(); refresh();
   };
+  $('clipMotion').value = clip.motion?.type || '';
+  $('clipMotion').onchange = event => {
+    remember();
+    const type = event.target.value;
+    clip.motion = type ? {type, amount:$('motionAmount').valueAsNumber/100, from:0, to:1} : null;
+    $('motionControls').hidden = !type;
+    $('videoTrack').children[selected].querySelector('span').innerHTML = clipLabel(clip);
+    paint();
+  };
+  slider('motionAmount','%', value => { clip.motion.amount = value/100; paint(); });
   videoVolume('clipVolume');
 }
 function videoVolume(id) {

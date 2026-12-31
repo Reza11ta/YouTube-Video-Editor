@@ -27,6 +27,8 @@ For horizontal footage, **Long video** sets a 1920 × 1080 canvas. Square and 4:
 
 To lower the original audio between 40 and 50 seconds, split at **00:40** and **00:50**. Click the middle segment on the video track and drag **Clip volume** in either **Clip** or **Audio**. The other segments and background music keep their levels. Use **Audio → Apply volume to all clips** only when you want the same volume throughout.
 
+For slow motion or fast playback, change **Clip speed** on the selected segment. For camera movement, choose **Clip → Motion** and adjust **Amount** to zoom or pan over that segment. The canvas settings stay the same for the other clips.
+
 ## Filters and fades
 
 - **Filters** shows eight looks using the current video frame. Pick a thumbnail and adjust **Intensity**. **Original** bypasses the filter, while **Reset** also restores intensity to 100%. Filters affect the video and its blurred background. Captions keep their colors.
