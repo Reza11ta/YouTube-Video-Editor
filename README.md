@@ -33,11 +33,12 @@ Click the number beside a slider to type a precise value, such as **1.25** for z
 
 ## Ease into slow motion
 
-1. Split at both ends of the action, select the middle clip and turn on **Clip → Speed ramp**. A normal clip starts at **1×**, eases down to **0.4×**, then returns to **1×**. If you already set a different clip speed, it becomes the target.
-2. Adjust **Target speed** for slower or faster action. **In (s)** and **Out (s)** set each transition in playback seconds. Set either to zero for an instant change. The editor shortens transitions to fit short clips.
-3. Click or drag on the curve to check the timing. The chart shows the new clip duration. Turn off **Speed ramp** for a constant target speed, or choose **Reset to 1×** for normal playback.
+1. Split at both ends of the action, select the middle clip and turn on **Clip → Speed ramp**. The editor selects the clip’s current speed for you to edit.
+2. Type your **Target speed** (0.25× to 4×) and press **Enter**, or drag the slider. Choose below 1× for slow motion or above 1× to speed up. At 1× the clip stays at normal speed.
+3. **In (s)** and **Out (s)** set each transition in playback seconds. Set either to zero for an instant change. The editor shortens transitions to fit short clips.
+4. Click or drag on the curve to check the timing. The chart shows the new clip duration. Turn off **Speed ramp** for a constant target speed, or choose **Reset to 1×** for normal playback.
 
-With the default 0.6-second transitions, five seconds of footage play for 11.6 seconds. The original sound follows the picture. Music and captions stay on the project clock, so check their timing after changing speed.
+Both transitions start at 0.6 seconds. The original sound follows the picture. Music and captions stay on the project clock, so check their timing after changing speed.
 
 ## Filters and fades
 

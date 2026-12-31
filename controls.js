@@ -197,7 +197,7 @@ function drawRamp(clip) {
   rates.push(clock.speedAt(duration));
   $('rampRates').textContent = rates.map(n => round(n)+'×').filter((v,i,all) => v!==all[i-1]).join(' → ');
   $('rampDuration').textContent = round(duration)+' s';
-  $('rampNote').textContent = clip.speed===1 ? 'Set a target speed above or below 1×.'
+  $('rampNote').textContent = clip.speed===1 ? 'Type a target speed from 0.25× to 4× or drag the slider.'
     : clock.scale < .99999 ? 'Transitions shortened to fit this clip.'
     : !clip.ramp.enter.seconds && !clip.ramp.exit.seconds ? 'Set In or Out to smooth the speed change.' : '';
 }
@@ -289,10 +289,10 @@ function clipPanel() {
     retime(() => {
       clip.ramp = enabled ? T.ramp() : null;
       if (reset) clip.speed = 1;
-      else if (enabled && clip.speed === 1) clip.speed = .4;
     });
     $('total').textContent = stamp(total());
     clipPanel(); tracks(); sync();
+    if (enabled) $('videoSpeedValue').focus();
   }
   $('speedRamp').onchange = e => toggleRamp(e.target.checked);
   $('resetRamp').onclick = () => toggleRamp(false,true);
