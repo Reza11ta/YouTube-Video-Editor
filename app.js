@@ -61,7 +61,7 @@ function message(title, html, confirm) {
 }
 
 function project() {
-  return { clips: [], titles: [], music: null, volume: 1, frame: T.frame(),
+  return { clips: [], titles: [], music: null, frame: T.frame(),
     filter: 'Original', intensity: 100, fadeIn: 0, fadeOut: 0 };
 }
 const media = new Map();
@@ -119,7 +119,7 @@ function library() {
 }
 function attach(item) {
   if (item.audio) {
-    state.music = { ...T.span(item.id, item.duration), start: 0, volume: 1 };
+    state.music = { ...T.span(item.id, item.duration), start: 0 };
     kind = 'music';
   } else {
     selected = state.clips.push(T.span(item.id, item.duration)) - 1;
@@ -280,6 +280,10 @@ function checkSound(el, volume) {
   if (Math.abs(el.volume-volume) > 1e-6) el.volume = volume;
   if (el.muted !== (muted || !volume)) el.muted = muted || !volume;
 }
+function syncVideoVolume() {
+  const point = T.locate(state.clips, current);
+  if (point) checkSound(media.get(point.clip.id).el, point.clip.volume);
+}
 function musicLength(m) {
   const available = total() - m.start;
   // The solo player also works before a video has been added.
@@ -305,7 +309,7 @@ function sync() {
   }
   if (el) {
     el.playbackRate = point.clip.speed;
-    checkSound(el, state.volume);
+    checkSound(el, point.clip.volume);
     const target = Math.min(point.source, point.clip.out - .0001);
     if (Math.abs(el.currentTime - target) > .0001) el.currentTime = Math.max(0,target);
     // A different file may already be at the requested frame, with no seeked event.
@@ -334,6 +338,7 @@ function tick() {
       if (next?.id === point.clip.id && next.in === point.clip.out && next.speed === point.clip.speed && !el.ended) {
         // A split with no removed material can play through without a decoder seek.
         current = T.clamp(time,point.end,point.end+T.length(next));
+        syncVideoVolume();
         position(); syncMusic(); paint();
       } else {
         current = point.end;
@@ -401,7 +406,7 @@ $('monitorMute').onclick = () => {
   stopSolo();
   muted = !muted;
   buttonIcon('monitorMute', muted ? 'volume-x' : 'volume-2', muted ? 'Unmute preview' : 'Mute preview');
-  if (player()) checkSound(player(), state.volume);
+  syncVideoVolume();
   syncMusic();
 };
 $('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('monitor').requestFullscreen();
@@ -531,6 +536,12 @@ function fillRange(el) {
 function trackLabel(name, symbol, button = '') {
   return `<div class="row track-label">${icon(symbol)}${name}${button}</div>`;
 }
+function clipLabel(clip) {
+  const volume = clip.volume === 1 ? icon('film') :
+    icon(clip.volume ? 'volume-2' : 'volume-x') + Math.round(clip.volume*100) + '% · ';
+  const speed = clip.speed === 1 ? '' : clip.speed + '× · ';
+  return volume + speed + safe(media.get(clip.id).file.name);
+}
 function tracks() {
   updateTiming();
   const duration = total() || 10;
@@ -568,7 +579,7 @@ function tracks() {
     const left = start * pps;
     start += T.length(clip);
     return `<div class="block video-block" data-kind="video" data-index="${i}" style="left:${left}px;width:${size}px">
-      <div class="frames">${film}</div><span>${icon('film')}${safe(item.file.name)}${clip.speed === 1 ? '' : ' · '+clip.speed+'×'}</span></div>`;
+      <div class="frames">${film}</div><span>${clipLabel(clip)}</span></div>`;
   }).join('') || '<button id="addVideo">+ Add video</button>';
   if ($('addVideo')) $('addVideo').onclick = () => $('files').click();
   $('headers').innerHTML = '<div class="ruler-space"></div>' + trackLabel('Video','video') + trackLabel('Music','eighth-notes');
@@ -623,7 +634,7 @@ rail.onpointerdown = event => {
       titleIndex = Number(block.dataset.index);
       tab('text'); textPanel();
     }
-    if (kind === 'video') clipPanel();
+    if (kind === 'video') { clipPanel(); audioPanel(); }
     selection();
   }
   const scrub = e => seek((e.clientX - rail.getBoundingClientRect().left) / pps);

@@ -109,11 +109,12 @@ $('render').onclick = async () => {
 async function sources() {
   const result = new Map();
   const ids = new Set(state.clips.map(c=>c.id));
+  const audible = new Set(state.clips.filter(c=>c.volume>0).map(c=>c.id));
   if (state.music?.volume && state.music.start < total()) ids.add(state.music.id);
   for (const id of ids) {
     const item = media.get(id);
     const video = item.audio ? null : await item.input.getPrimaryVideoTrack();
-    const audio = item.audio || state.volume ? await item.input.getPrimaryAudioTrack() : null;
+    const audio = item.audio || audible.has(id) ? await item.input.getPrimaryAudioTrack() : null;
     if ((!item.audio && !video) || (video && !await video.canDecode()) ||
         (item.audio && !audio) || (audio && !await audio.canDecode())) {
       throw Error('Cannot decode '+item.file.name+'. Try an H.264 MP4 or MP3 source.');
@@ -150,7 +151,7 @@ async function audioPlan(tracks, mp4) {
   const clip = song ? m : state.clips[0];
   const unaltered = song
     ? !originals.length && m.start === 0 && m.volume === 1 && !m.fadeIn && !m.fadeOut
-    : state.clips.length === 1 && state.volume === 1;
+    : state.clips.length === 1 && clip.volume === 1;
   const compatible = mp4 ? ['aac','mp3','flac','opus'].includes(codec) : codec === 'opus';
   if (unaltered && compatible && clip.speed === 1 && clip.in === 0 &&
       clip.out === media.get(clip.id).duration && await track.getDecoderConfig()) {
@@ -318,19 +319,21 @@ async function mixAudio(source, from, until, original, music, sampleRate, limite
 }
 
 async function canCopyVideo(tracks, codec, width, height, fps) {
-  const [clip] = state.clips, f = state.frame;
-  if (state.clips.length !== 1 || clip.speed !== 1 || clip.in !== 0 ||
-      clip.out !== media.get(clip.id).duration || state.titles.length ||
-      state.fadeIn || state.fadeOut || clip.fadeIn || clip.fadeOut ||
+  const {clips,frame:f} = state, first = clips[0], last = clips.at(-1);
+  // Splits used only for volume changes leave the original picture intact.
+  if (clips.some((clip,i) => clip.id !== first.id || clip.speed !== 1 ||
+      clip.in !== (i ? clips[i-1].out : 0) || clip.fadeIn || clip.fadeOut) ||
+      last.out !== media.get(first.id).duration || state.titles.length ||
+      state.fadeIn || state.fadeOut ||
       f.zoom !== 1 || f.x || f.y || filterStyle(state.filter,state.intensity) !== 'none') return false;
-  const video = tracks.get(clip.id).video;
+  const video = tracks.get(first.id).video;
   if (await video.getCodec() !== codec || await video.getRotation() !== 0 ||
       await video.getDisplayWidth() !== width || await video.getDisplayHeight() !== height ||
       await video.getCodedWidth() !== width || await video.getCodedHeight() !== height ||
       Math.abs(await video.getFirstTimestamp()) > .00001 || !await video.getDecoderConfig()) return false;
   const metrics = await video.computeFrameRateMetrics();
   return metrics.frameRateIsConstant && Math.abs(metrics.averageFrameRate-fps) < .001 &&
-    Math.abs(await video.computeDuration()-clip.out) < .5/fps;
+    Math.abs(await video.computeDuration()-last.out) < .5/fps;
 }
 
 async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
@@ -361,7 +364,18 @@ async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
     m.fadeIn || m.fadeOut ? musicLength(m) : 0) : null;
   const frames = Math.ceil(total()*fps-1e-7);
   const limiter = {gain:1};
+  const videoTrack = copyVideo && tracks.get(state.clips[0].id).video;
+  const packets = copyVideo && new MB.EncodedPacketSink(videoTrack).packets();
+  let meta = copyVideo ? {decoderConfig:await videoTrack.getDecoderConfig()} : undefined;
   let frame = 0, start = 0, sample = 0, updated = 0;
+  // Advance one decoder-order stream across all audio boundaries, without restarting it.
+  async function* copyThrough(endFrame) {
+    while (frame < endFrame) {
+      const packet = await packets.next();
+      if (packet.done) return;
+      yield packet.value;
+    }
+  }
   try {
     await output.start();
     for (const clip of state.clips) {
@@ -369,22 +383,22 @@ async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
       const source = tracks.get(clip.id);
       const first = await source.video.getFirstTimestamp();
       const end = start + T.length(clip);
+      const endFrame = Math.ceil(end*fps-1e-7);
       const endSample = audio ? Math.round(end*sampleRate) : 0;
-      const original = copied ? null : audioReader(source.audio,clip,start,state.volume,sampleRate);
+      const original = copied ? null : audioReader(source.audio,clip,start,clip.volume,sampleRate);
       async function writeAudio(to) {
         if (copied) await copied.writeUntil(to/sampleRate);
         else if (to > sample) await mixAudio(audio,sample,to,original,music,sampleRate,limiter);
         sample = to;
       }
       function* timestamps() {
-        for (let i=frame; i<Math.ceil(end*fps-1e-7); i++) {
+        for (let i=frame; i<endFrame; i++) {
           yield Math.max(first,clip.in+(i/fps-start)*clip.speed);
         }
       }
       try {
-        const images = copyVideo ? new MB.EncodedPacketSink(source.video).packets()
+        const images = copyVideo ? copyThrough(clip === state.clips.at(-1) ? Infinity : endFrame)
           : new MB.CanvasSink(source.video,{poolSize:2}).canvasesAtTimestamps(timestamps());
-        let meta = copyVideo ? {decoderConfig:await source.video.getDecoderConfig()} : undefined;
         for await (const image of images) {
           signal.throwIfAborted();
           if (!image) throw Error('A frame could not be decoded in '+media.get(clip.id).file.name+'.');
@@ -417,6 +431,7 @@ async function encode(target, {width,height,fps,mp4,bitrate}, signal) {
     await output.cancel().catch(()=>{});
     throw error;
   } finally {
+    if (packets) await packets.return();
     await copied?.close();
     await music?.close();
     canvas.width=canvas.height=1;

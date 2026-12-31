@@ -3,7 +3,7 @@ const Timeline = (() => {
   const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
   const length = clip => (clip.out - clip.in) / clip.speed;
   const duration = clips => clips.reduce((sum, clip) => sum + length(clip), 0);
-  const span = (id, end) => ({ id, in: 0, out: end, speed: 1 });
+  const span = (id, end) => ({ id, in: 0, out: end, speed: 1, volume: 1 });
   // Allow for floating-point rounding at an exact 120 fps frame boundary.
   const minPart = 1 / 120 - 1e-8;
 

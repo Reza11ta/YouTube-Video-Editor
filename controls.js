@@ -154,6 +154,11 @@ function clipPanel() {
     <h2 class="filename">${safe(item.file.name)}</h2>
     <p id="clipInfo">Clip ${selected+1} of ${state.clips.length} · ${stamp(T.length(clip))}</p>
     <div class="group">
+      ${range('clipVolume','Clip volume',Math.round(clip.volume*100),0,100,1,'%')}
+      ${range('videoSpeed','Clip speed',clip.speed,.25,4,.05,'×')}
+      <button id="allSpeed" class="secondary" ${state.clips.length<2?'hidden':''}>Apply speed to all clips</button>
+    </div>
+    <div class="group">
       <h3>Source range · seconds</h3>
       <div class="pair">${number('clipIn','In',clip.in,0,clip.out-.01)}${number('clipOut','Out',clip.out,clip.in+.01,item.duration)}</div>
     </div>
@@ -164,12 +169,7 @@ function clipPanel() {
         </select>
       </div>
       <div id="videoFades"></div>
-    </div>
-    <div class="group">
-      ${range('videoSpeed','Clip speed',clip.speed,.25,4,.05,'×')}
-      <button id="allSpeed" class="secondary">Apply speed to all clips</button>
-    </div>
-    <div class="group">${range('clipVolume','Video volume',Math.round(state.volume*100),0,100,1,'%')}<p>Volume applies to all video clips.</p></div>`;
+    </div>`;
   const toClip = () => current = T.duration(state.clips.slice(0,selected));
   const showFades = () => {
     const target = fadeScope === 'video' ? state : clip;
@@ -198,8 +198,11 @@ function clipPanel() {
 }
 function videoVolume(id) {
   slider(id,'%', value => {
-    state.volume = value / 100;
-    if (player()) checkSound(player(), state.volume);
+    const clip = state.clips[selected];
+    clip.volume = value / 100;
+    syncVideoVolume();
+    $('videoTrack').children[selected].querySelector('span').innerHTML = clipLabel(clip);
+    $('allVolume').disabled = state.clips.every(c => c.volume === clip.volume);
     const other = $(id === 'videoVolume' ? 'clipVolume' : 'videoVolume');
     if (other) {
       other.value = value;
@@ -237,10 +240,16 @@ async function listen() {
 }
 function audioPanel() {
   const m = state.music, item = m && media.get(m.id);
+  const clip = state.clips[selected];
   const end = m ? m.start + T.length(m) : 0;
   $('audio').innerHTML = `
-    <h2>Original audio</h2>
-    ${range('videoVolume','Video volume',Math.round(state.volume*100),0,100,1,'%')}
+    <div class="row"><h2>Original audio</h2><div class="spacer"></div>
+      <small>${clip ? 'Clip '+(selected+1)+' of '+state.clips.length : ''}</small>
+    </div>
+    ${clip ? `<div class="clip-level">
+      ${range('videoVolume','Clip volume',Math.round(clip.volume*100),0,100,1,'%')}
+      <button class="secondary" id="allVolume" ${state.clips.length<2?'hidden':''}>Apply volume to all clips</button>
+    </div>` : '<p>Add a video to adjust its volume.</p>'}
     <div class="group">
       <div class="row"><h2>Background music</h2><div class="spacer"></div>
         <button id="chooseMusic" title="Import music" class="secondary">${icon(m?'refresh-ccw':'plus')}${m?'':'Add'}</button>
@@ -259,7 +268,17 @@ function audioPanel() {
         <p>Drag music to move it. Drag either edge to trim. Audio stops when the video ends.</p>`
        : '<p>Import a song or add one from Media.</p>'}
     </div>`;
-  videoVolume('videoVolume');
+  if (clip) {
+    videoVolume('videoVolume');
+    $('allVolume').disabled = state.clips.every(c => c.volume === clip.volume);
+    $('allVolume').onclick = () => {
+      remember();
+      state.clips.forEach(c => c.volume = clip.volume);
+      $('allVolume').disabled = true;
+      syncVideoVolume();
+      tracks();
+    };
+  }
   $('chooseMusic').onclick = () => $('musicFile').click();
   $('musicFile').onchange = e => { if (e.target.files.length) loadFiles([...e.target.files]); };
   if (!m) return;

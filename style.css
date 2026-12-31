@@ -179,6 +179,7 @@ kbd{background:var(--soft);padding:3px 8px;border-radius:4px;font-size:12px}
 .slider{display:grid;grid-template-columns:auto minmax(28px,1fr) 43px;align-items:center;gap:10px;font-size:12px}
 .slider output{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--accent)}
 .slider input{width:100%}
+.clip-level{display:grid;gap:10px;margin-top:12px}
 h2+.slider{margin-top:14px}
 h2+p{margin-top:5px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}

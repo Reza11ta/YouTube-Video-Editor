@@ -16,12 +16,16 @@ All processing runs locally. The editor works offline without installation, a bu
 
 1. Choose **Canvas → Shorts** for a 1080 × 1920 frame, 2.51× zoom and a blurred background. The full video fades in over 0.12 seconds and out over 1.5 seconds. Music settings stay unchanged. Drag the picture to keep the subject in view. Choose **Solid** for a custom background color.
 2. Click the ruler or type a time in the preview clock. Press **S** at both ends of an unwanted section, click that section and press **Delete**. The remaining clips move together. Use **Keep only** to isolate one clip.
-3. Open **Clip** for numeric source trims and playback speed. Use **Audio** to add music, listen to it on its own and set the two volume levels independently.
+3. Open **Clip** to trim the selected segment and adjust its speed and volume. Use **Audio** to add music and set its volume separately.
 4. Drag the music strip to move it or drag either edge to trim it. **In / Out** selects seconds from the song. **Start / End** sets its placement on the timeline. Music and captions keep their timeline positions when you cut video, so check their timing after a cut.
 5. Choose **Text → Add text** at the playhead. Drag the caption in Preview and set the duration, size and color in the Text panel.
 6. Click **Export**, choose your settings and click **Export video**. The file goes to your browser downloads unless you choose direct saving.
 
 For horizontal footage, **Long video** sets a 1920 × 1080 canvas. Square and 4:5 frames are also available. The canvas settings apply to the entire video. Speed changes also change audio pitch. Muting the preview leaves export volume unchanged.
+
+## Lower the video sound for one section
+
+To lower the original audio between 40 and 50 seconds, split at **00:40** and **00:50**. Click the middle segment on the video track and drag **Clip volume** in either **Clip** or **Audio**. The other segments and background music keep their levels. Use **Audio → Apply volume to all clips** only when you want the same volume throughout.
 
 ## Filters and fades
 
@@ -44,9 +48,9 @@ Codec support depends on Windows, the browser and the hardware. If encoding fail
 
 ### Audio and picture quality
 
-- **Original audio** copies compatible audio packets without recompression. This works for a single unedited soundtrack at full volume starting at zero. To use a song by itself, set **Video volume** to zero. MP4 supports direct copy of MP3, AAC, FLAC and Opus in Framecut. WebM supports Opus.
+- **Original audio** copies compatible audio packets without recompression. This works for a single unedited soundtrack at full volume starting at zero. To use a song by itself, set **Clip volume** to zero for all video clips. MP4 supports direct copy of MP3, AAC, FLAC and Opus in Framecut. WebM supports Opus.
 - **Audio target** applies when mixing, trimming or changing sound. The stereo mix targets the music file's measured average bitrate. Actual rates can vary with the codec and duration. MP4 uses AAC where supported and Opus for other supported rates. A lossless source such as PCM WAV or FLAC uses FLAC for an MP4 mix. WebM mixes use Opus up to 510 kbps. Some players have limited support for MP4 audio beyond AAC.
-- A single untouched clip with matching dimensions, codec and constant frame rate can keep its original video packets. Framecut renders edited video from the source frames at the requested resolution. Zooming and re-encoding can reduce fine detail.
+- A full, continuous video with matching dimensions, codec and constant frame rate can keep its original video packets, even when split for volume adjustments. Framecut renders edited video from the source frames at the requested resolution. Zooming and re-encoding can reduce fine detail.
 
 ## Keyboard shortcuts
 
